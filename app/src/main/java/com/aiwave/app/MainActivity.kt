@@ -121,10 +121,7 @@ DisposableEffect(context) {
     }
 }
 
-DisposableEffect(player) {
-    val activePlayer = player
-
-    val listener = object : Player.Listener {
+ {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             playing = isPlaying
         }
