@@ -200,19 +200,7 @@ fun playTrack(track: Track) {
         return
     }
 
-    try {
-        selectedTrack = track
-        activePlayer.setMediaItem(MediaItem.fromUri(track.uri))
-        activePlayer.prepare()
-        activePlayer.play()
-    } catch (e: Exception) {
-        Toast.makeText(
-            context,
-            "Не удалось открыть аудио",
-            Toast.LENGTH_SHORT
-        ).show()
-    }
-}
+    
 
         try {
             selectedTrack = track
