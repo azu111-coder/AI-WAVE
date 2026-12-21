@@ -740,3 +740,70 @@ private fun MainScreen(
 
                     Text(
             
+                        track.title,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+
+                    Text(
+                        track.artist,
+                        color = Muted,
+                        fontSize = 10.sp,
+                        maxLines = 1
+                    )
+                }
+
+                IconButton(
+                    onClick = onPlayPause
+                ) {
+                    Icon(
+                        imageVector = if (playing) {
+                            Icons.Default.Pause
+                        } else {
+                            Icons.Default.PlayArrow
+                        },
+                        contentDescription = "Play/Pause",
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+
+        // Нижняя навигация
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(Panel)
+                .padding(vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            NavigationBarItem(
+                selected = currentTab == "Медиатека",
+                onClick = { onTabChange("Медиатека") },
+                icon = {
+                    Icon(Icons.Default.LibraryMusic, null)
+                },
+                label = { Text("Музыка") }
+            )
+
+            NavigationBarItem(
+                selected = currentTab == "Поиск",
+                onClick = { onTabChange("Поиск") },
+                icon = {
+                    Icon(Icons.Default.Search, null)
+                },
+                label = { Text("Поиск") }
+            )
+
+            NavigationBarItem(
+                selected = currentTab == "Профиль",
+                onClick = { onTabChange("Профиль") },
+                icon = {
+                    Icon(Icons.Default.Person, null)
+                },
+                label = { Text("Профиль") }
+            )
+        }
+    }
+}
