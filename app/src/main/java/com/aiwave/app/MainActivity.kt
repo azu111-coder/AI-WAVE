@@ -441,14 +441,24 @@ fun playTrack(track: Track) {
                         )
                     }
 
-                    IconButton(
-                        onClick = {
-                            if (playing) player.pause()
-                            else {
-                                if (player.currentMediaItem == null) playTrack(track)
-                                else player.play()
-                            }
-                        }
+                    
+IconButton(
+    onClick = {
+        val activePlayer = player
+        if (activePlayer != null) {
+            if (playing) {
+                activePlayer.pause()
+            } else {
+                if (activePlayer.currentMediaItem == null) {
+                    playTrack(track)
+                } else {
+                    activePlayer.play()
+                }
+            }
+        }
+    }
+)
+
                     ) {
                         Icon(
                             if (playing) Icons.Default.Pause
