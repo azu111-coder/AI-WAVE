@@ -1003,3 +1003,60 @@ private fun FullPlayerScreen(
         Spacer(Modifier.weight(1f))
     }
 }
+
+@Composable
+private fun WaveVisualizer() {
+
+    val transition = rememberInfiniteTransition(
+        label = "wave"
+    )
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(65.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        repeat(31) { index ->
+
+            val height by transition.animateFloat(
+                initialValue = 8f,
+                targetValue = (15 + (index * 7 % 45)).toFloat(),
+                animationSpec = infiniteRepeatable(
+                    animation = tween(
+                        durationMillis = 400 + index * 35,
+                        easing = FastOutSlowInEasing
+                    ),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "bar_$index"
+            )
+
+            Box(
+                Modifier
+                    .padding(horizontal = 2.dp)
+                    .width(4.dp)
+                    .height(height.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Blue, Purple)
+                        )
+                    )
+            )
+        }
+    }
+}
+
+private fun formatTime(milliseconds: Long): String {
+
+    val totalSeconds = (milliseconds / 1000)
+        .coerceAtLeast(0)
+
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+
+    return "%d:%02d".format(minutes, seconds)
+}
