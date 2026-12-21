@@ -88,9 +88,54 @@ private fun AIWaveApp(sharedUri: Uri?) {
     var playing by remember { mutableStateOf(false) }
     var currentTab by remember { mutableStateOf("Медиатека") }
 
-    val player = remember {
-        ExoPlayer.Builder(context).build()
+    var player by remember {
+    mutableStateOf<MediaController?>(null)
+}
+
+DisposableEffect(context) {
+    val token = SessionToken(
+        context,
+        ComponentName(context, PlaybackService::class.java)
+    )
+
+    val future = MediaController.Builder(context, token)
+        .buildAsync()
+
+    future.addListener(
+        {
+            try {
+                player = future.get()
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    "Ошибка подключения плеера",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        },
+        context.mainExecutor
+    )
+
+    onDispose {
+        MediaController.releaseFuture(future)
     }
+}
+
+DisposableEffect(player) {
+    val activePlayer = player
+
+    val listener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            playing = isPlaying
+        }
+    }
+
+    activePlayer?.addListener(listener)
+
+    onDispose {
+        activePlayer?.removeListener(listener)
+    }
+}
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
