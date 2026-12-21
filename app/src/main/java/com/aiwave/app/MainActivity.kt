@@ -807,3 +807,199 @@ private fun MainScreen(
         }
     }
 }
+
+@Composable
+private fun FullPlayerScreen(
+    track: Track,
+    playing: Boolean,
+    currentPosition: Long,
+    duration: Long,
+    sliderPosition: Float,
+    onBack: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSliderChange: (Float) -> Unit,
+    onSeekFinished: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF202044),
+                        Night,
+                        Color(0xFF080B16)
+                    )
+                )
+            )
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Назад",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Text(
+                "AI WAVE PLAYER",
+                color = Muted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp
+            )
+
+            Spacer(Modifier.weight(1f))
+
+            Icon(
+                Icons.Default.MoreVert,
+                contentDescription = null,
+                tint = Color.White
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(28.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Purple,
+                            Color(0xFF312E81),
+                            Blue
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.GraphicEq,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(130.dp)
+            )
+        }
+
+        Spacer(Modifier.height(38.dp))
+
+        Text(
+            track.title,
+            color = Color.White,
+            fontSize = 23.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 2
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            track.artist,
+            color = Muted,
+            fontSize = 15.sp
+        )
+
+        Spacer(Modifier.height(30.dp))
+
+        WaveVisualizer()
+
+        Spacer(Modifier.height(25.dp))
+
+        Slider(
+            value = sliderPosition,
+            onValueChange = onSliderChange,
+            onValueChangeFinished = onSeekFinished,
+            valueRange = 0f..1f,
+            colors = SliderDefaults.colors(
+                thumbColor = Blue,
+                activeTrackColor = Purple,
+                inactiveTrackColor = Panel
+            )
+        )
+
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                formatTime(currentPosition),
+                color = Muted,
+                fontSize = 12.sp
+            )
+
+            Text(
+                formatTime(duration),
+                color = Muted,
+                fontSize = 12.sp
+            )
+        }
+
+        Spacer(Modifier.height(25.dp))
+
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            IconButton(onClick = onPrevious) {
+                Icon(
+                    Icons.Default.SkipPrevious,
+                    contentDescription = "Предыдущий трек",
+                    tint = Color.White,
+                    modifier = Modifier.size(42.dp)
+                )
+            }
+
+            IconButton(
+                onClick = onPlayPause,
+                modifier = Modifier
+                    .size(76.dp)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Purple, Blue)
+                        ),
+                        CircleShape
+                    )
+            ) {
+                Icon(
+                    imageVector = if (playing) {
+                        Icons.Default.Pause
+                    } else {
+                        Icons.Default.PlayArrow
+                    },
+                    contentDescription = "Воспроизведение",
+                    tint = Color.White,
+                    modifier = Modifier.size(42.dp)
+                )
+            }
+
+            IconButton(onClick = onNext) {
+                Icon(
+                    Icons.Default.SkipNext,
+                    contentDescription = "Следующий трек",
+                    tint = Color.White,
+                    modifier = Modifier.size(42.dp)
+                )
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+    }
+}
