@@ -10,11 +10,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -22,15 +24,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import kotlinx.coroutines.delay
 
 private val Night = Color(0xFF080B16)
 private val Panel = Color(0xFF141A2B)
@@ -101,11 +106,31 @@ private fun AIWaveApp(sharedUri: Uri?) {
         mutableStateOf("Медиатека")
     }
 
+    var showFullPlayer by remember {
+        mutableStateOf(false)
+    }
+
     var player by remember {
         mutableStateOf<MediaController?>(null)
     }
 
-    // Подключение к фоновой службе воспроизведения
+    var currentPosition by remember {
+        mutableStateOf(0L)
+    }
+
+    var duration by remember {
+        mutableStateOf(0L)
+    }
+
+    var sliderPosition by remember {
+        mutableStateOf(0f)
+    }
+
+    var dragging by remember {
+        mutableStateOf(false)
+    }
+
+    // Подключение фонового плеера
     DisposableEffect(context) {
 
         val token = SessionToken(
@@ -138,12 +163,13 @@ private fun AIWaveApp(sharedUri: Uri?) {
         }
     }
 
-    // Отслеживание состояния воспроизведения
+    // Отслеживание воспроизведения
     DisposableEffect(player) {
 
         val activePlayer = player
 
         val listener = object : Player.Listener {
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
             }
@@ -153,6 +179,36 @@ private fun AIWaveApp(sharedUri: Uri?) {
 
         onDispose {
             activePlayer?.removeListener(listener)
+        }
+    }
+
+    // Обновление времени и прогресса
+    LaunchedEffect(player, playing) {
+
+        while (true) {
+
+            val activePlayer = player
+
+            if (activePlayer != null) {
+
+                currentPosition = activePlayer.currentPosition
+
+                val playerDuration = activePlayer.duration
+
+                duration = if (playerDuration > 0) {
+                    playerDuration
+                } else {
+                    0L
+                }
+
+                if (!dragging && duration > 0) {
+                    sliderPosition =
+                        (currentPosition.toFloat() / duration)
+                            .coerceIn(0f, 1f)
+                }
+            }
+
+            delay(500)
         }
     }
 
@@ -167,7 +223,6 @@ private fun AIWaveApp(sharedUri: Uri?) {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         } catch (_: Exception) {
-            // Не все приложения дают постоянный доступ к файлу.
         }
 
         val name = resolver.query(
@@ -177,6 +232,7 @@ private fun AIWaveApp(sharedUri: Uri?) {
             null,
             null
         )?.use {
+
             val column = it.getColumnIndex(
                 OpenableColumns.DISPLAY_NAME
             )
@@ -186,6 +242,7 @@ private fun AIWaveApp(sharedUri: Uri?) {
             } else {
                 null
             }
+
         } ?: "Новый трек"
 
         val track = Track(
@@ -205,14 +262,14 @@ private fun AIWaveApp(sharedUri: Uri?) {
         ).show()
     }
 
-    // Получение аудио из другого приложения
+    // Получение аудио из других приложений
     LaunchedEffect(sharedUri) {
         sharedUri?.let {
             addTrack(it)
         }
     }
 
-    // Выбор музыки на телефоне
+    // Выбор аудио на телефоне
     val audioPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -221,7 +278,7 @@ private fun AIWaveApp(sharedUri: Uri?) {
         }
     }
 
-    // Запуск воспроизведения
+    // Запуск выбранной композиции
     fun playTrack(track: Track) {
 
         val activePlayer = player
@@ -229,13 +286,14 @@ private fun AIWaveApp(sharedUri: Uri?) {
         if (activePlayer == null) {
             Toast.makeText(
                 context,
-                "Плеер ещё подключается. Попробуй через секунду.",
+                "Плеер ещё подключается",
                 Toast.LENGTH_SHORT
             ).show()
             return
         }
 
         try {
+
             selectedTrack = track
 
             activePlayer.setMediaItem(
@@ -246,11 +304,50 @@ private fun AIWaveApp(sharedUri: Uri?) {
             activePlayer.play()
 
         } catch (e: Exception) {
+
             Toast.makeText(
                 context,
                 "Не удалось открыть аудио",
                 Toast.LENGTH_SHORT
             ).show()
+        }
+    }
+
+    // Следующая композиция
+    fun playNext() {
+
+        val current = selectedTrack ?: return
+        if (tracks.isEmpty()) return
+
+        val index = tracks.indexOf(current)
+
+        if (index >= 0) {
+            playTrack(
+                tracks[(index + 1) % tracks.size]
+            )
+        }
+    }
+
+    // Предыдущая композиция
+    fun playPrevious() {
+
+        val current = selectedTrack ?: return
+        val activePlayer = player ?: return
+
+        if (currentPosition > 3000L) {
+            activePlayer.seekTo(0)
+            return
+        }
+
+        if (tracks.isEmpty()) return
+
+        val index = tracks.indexOf(current)
+
+        if (index >= 0) {
+            val previousIndex =
+                (index - 1 + tracks.size) % tracks.size
+
+            playTrack(tracks[previousIndex])
         }
     }
 
@@ -263,344 +360,383 @@ private fun AIWaveApp(sharedUri: Uri?) {
         )
     ) {
 
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(Night)
-        ) {
+        if (showFullPlayer && selectedTrack != null) {
 
-            // Шапка приложения
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            FullPlayerScreen(
+                track = selectedTrack!!,
+                playing = playing,
+                currentPosition = currentPosition,
+                duration = duration,
+                sliderPosition = sliderPosition,
 
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Purple, Blue)
-                            ),
-                            RoundedCornerShape(14.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.GraphicEq,
-                        null,
-                        tint = Color.White,
-                        modifier = Modifier.size(27.dp)
-                    )
-                }
+                onBack = {
+                    showFullPlayer = false
+                },
 
-                Spacer(Modifier.width(12.dp))
+                onPlayPause = {
 
-                Column {
-                    Text(
-                        "AI WAVE",
-                        color = Color.White,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 2.sp
-                    )
+                    val activePlayer = player
 
-                    Text(
-                        "MUSIC WITHOUT BORDERS",
-                        color = Muted,
-                        fontSize = 8.sp,
-                        letterSpacing = 1.sp
-                    )
-                }
-            }
+                    if (activePlayer != null) {
 
-            // Основная часть
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-            ) {
-
-                Text(
-                    "Твоя музыка.",
-                    color = Color.White,
-                    fontSize = 29.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    "Добавляй, слушай и собирай свою коллекцию.",
-                    color = Muted,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(
-                        top = 5.dp,
-                        bottom = 18.dp
-                    )
-                )
-
-                Button(
-                    onClick = {
-                        audioPicker.launch(arrayOf("audio/*"))
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Purple
-                    ),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Icon(Icons.Default.Add, null)
-
-                    Spacer(Modifier.width(8.dp))
-
-                    Text(
-                        "Добавить музыку",
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(Modifier.height(20.dp))
-
-                Text(
-                    "МОЯ МЕДИАТЕКА",
-                    color = Blue,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                if (tracks.isEmpty()) {
-
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-
-                            Icon(
-                                Icons.Default.LibraryMusic,
-                                null,
-                                tint = Purple,
-                                modifier = Modifier.size(60.dp)
-                            )
-
-                            Spacer(Modifier.height(12.dp))
-
-                            Text(
-                                "Здесь пока нет музыки",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Text(
-                                "Нажми «Добавить музыку», чтобы начать.",
-                                color = Muted,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-
-                } else {
-
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-
-                        items(tracks) { track ->
-
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        Panel,
-                                        RoundedCornerShape(15.dp)
-                                    )
-                                    .clickable {
-                                        playTrack(track)
-                                    }
-                                    .padding(13.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-
-                                Box(
-                                    Modifier
-                                        .size(48.dp)
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(Purple, Blue)
-                                            ),
-                                            RoundedCornerShape(12.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.MusicNote,
-                                        null,
-                                        tint = Color.White
-                                    )
+                        if (playing) {
+                            activePlayer.pause()
+                        } else {
+                            if (activePlayer.currentMediaItem == null) {
+                                selectedTrack?.let {
+                                    playTrack(it)
                                 }
-
-                                Spacer(Modifier.width(12.dp))
-
-                                Column(
-                                    Modifier.weight(1f)
-                                ) {
-
-                                    Text(
-                                        track.title,
-                                        color = Color.White,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
-                                    )
-
-                                    Text(
-                                        track.artist,
-                                        color = Muted,
-                                        fontSize = 11.sp
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        playTrack(track)
-                                    }
-                                ) {
-                                    Icon(
-                                        Icons.Default.PlayCircle,
-                                        null,
-                                        tint = Blue,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Нижний мини-плеер
-            selectedTrack?.let { track ->
-
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = 12.dp,
-                            vertical = 6.dp
-                        )
-                        .background(
-                            Panel,
-                            RoundedCornerShape(15.dp)
-                        )
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    Icon(
-                        Icons.Default.MusicNote,
-                        null,
-                        tint = Blue,
-                        modifier = Modifier.size(30.dp)
-                    )
-
-                    Spacer(Modifier.width(10.dp))
-
-                    Column(
-                        Modifier.weight(1f)
-                    ) {
-
-                        Text(
-                            track.title,
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-
-                        Text(
-                            track.artist,
-                            color = Muted,
-                            fontSize = 10.sp
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            val activePlayer = player
-
-                            if (activePlayer != null) {
-                                if (playing) {
-                                    activePlayer.pause()
-                                } else {
-                                    if (activePlayer.currentMediaItem == null) {
-                                        playTrack(track)
-                                    } else {
-                                        activePlayer.play()
-                                    }
-                                }
-                            }
-                        }
-                    ) {
-                        Icon(
-                            if (playing) {
-                                Icons.Default.Pause
                             } else {
-                                Icons.Default.PlayArrow
-                            },
-                            null,
-                            tint = Color.White
-                        )
+                                activePlayer.play()
+                            }
+                        }
                     }
-                }
-            }
+                },
 
-            // Нижняя навигация
-            NavigationBar(
-                containerColor = Color(0xFF0D1220)
-            ) {
+                onNext = {
+                    playNext()
+                },
 
-                listOf(
-                    "Главная",
-                    "Медиатека",
-                    "Профиль"
-                ).forEach { tab ->
+                onPrevious = {
+                    playPrevious()
+                },
 
-                    NavigationBarItem(
-                        selected = currentTab == tab,
-                        onClick = {
-                            currentTab = tab
-                        },
-                        icon = {
+                onSliderChange = {
+                    sliderPosition = it
+                    dragging = true
+                },
 
-                            Icon(
-                                when (tab) {
-                                    "Главная" -> Icons.Default.Home
-                                    "Медиатека" -> Icons.Default.LibraryMusic
-                                    else -> Icons.Default.Person
-                                },
-                                contentDescription = tab
-                            )
-                        },
-                        label = {
-                            Text(
-                                tab,
-                                fontSize = 10.sp
+                onSeekFinished = {
+                    player?.let {
+                        if (duration > 0) {
+                            it.seekTo(
+                                (sliderPosition * duration).toLong()
                             )
                         }
-                    )
+                    }
+
+                    dragging = false
                 }
-            }
+            )
+
+        } else {
+
+            MainScreen(
+                tracks = tracks,
+                selectedTrack = selectedTrack,
+                playing = playing,
+
+                onAddMusic = {
+                    audioPicker.launch(arrayOf("audio/*"))
+                },
+
+                onPlayTrack = {
+                    playTrack(it)
+                },
+
+                onOpenPlayer = {
+                    showFullPlayer = true
+                },
+
+                onPlayPause = {
+
+                    val activePlayer = player
+
+                    if (activePlayer != null) {
+
+                        if (playing) {
+                            activePlayer.pause()
+                        } else {
+                            if (activePlayer.currentMediaItem == null) {
+                                selectedTrack?.let {
+                                    playTrack(it)
+                                }
+                            } else {
+                                activePlayer.play()
+                            }
+                        }
+                    }
+                },
+
+                currentTab = currentTab,
+
+                onTabChange = {
+                    currentTab = it
+                }
+            )
         }
     }
 }
+
+// Главный экран приложения
+@Composable
+private fun MainScreen(
+    tracks: List<Track>,
+    selectedTrack: Track?,
+    playing: Boolean,
+    onAddMusic: () -> Unit,
+    onPlayTrack: (Track) -> Unit,
+    onOpenPlayer: () -> Unit,
+    onPlayPause: () -> Unit,
+    currentTab: String,
+    onTabChange: (String) -> Unit
+) {
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Night)
+    ) {
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Purple, Blue)
+                        ),
+                        RoundedCornerShape(14.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.GraphicEq,
+                    null,
+                    tint = Color.White,
+                    modifier = Modifier.size(27.dp)
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Column {
+                Text(
+                    "AI WAVE",
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 2.sp
+                )
+
+                Text(
+                    "MUSIC WITHOUT BORDERS",
+                    color = Muted,
+                    fontSize = 8.sp,
+                    letterSpacing = 1.sp
+                )
+            }
+        }
+
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+        ) {
+
+            Text(
+                "Твоя музыка.",
+                color = Color.White,
+                fontSize = 29.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                "Добавляй, слушай и собирай свою коллекцию.",
+                color = Muted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(
+                    top = 5.dp,
+                    bottom = 18.dp
+                )
+            )
+
+            Button(
+                onClick = onAddMusic,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Purple
+                ),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+
+                Icon(Icons.Default.Add, null)
+
+                Spacer(Modifier.width(8.dp))
+
+                Text(
+                    "Добавить музыку",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            Text(
+                "МОЯ МЕДИАТЕКА",
+                color = Blue,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            if (tracks.isEmpty()) {
+
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+
+                        Icon(
+                            Icons.Default.LibraryMusic,
+                            null,
+                            tint = Purple,
+                            modifier = Modifier.size(60.dp)
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        Text(
+                            "Здесь пока нет музыки",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            "Нажми «Добавить музыку», чтобы начать.",
+                            color = Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+
+            } else {
+
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+
+                    items(tracks) { track ->
+
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Panel,
+                                    RoundedCornerShape(15.dp)
+                                )
+                                .clickable {
+                                    onPlayTrack(track)
+                                }
+                                .padding(13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+
+                            Box(
+                                Modifier
+                                    .size(48.dp)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Purple, Blue)
+                                        ),
+                                        RoundedCornerShape(12.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+
+                                Icon(
+                                    Icons.Default.MusicNote,
+                                    null,
+                                    tint = Color.White
+                                )
+                            }
+
+                            Spacer(Modifier.width(12.dp))
+
+                            Column(
+                                Modifier.weight(1f)
+                            ) {
+
+                                Text(
+                                    track.title,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+
+                                Text(
+                                    track.artist,
+                                    color = Muted,
+                                    fontSize = 11.sp
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    onPlayTrack(track)
+                                }
+                            ) {
+
+                                Icon(
+                                    Icons.Default.PlayCircle,
+                                    null,
+                                    tint = Blue,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Мини-плеер
+        selectedTrack?.let { track ->
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .background(
+                        Panel,
+                        RoundedCornerShape(15.dp)
+                    )
+                    .clickable {
+                        onOpenPlayer()
+                    }
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Icon(
+                    Icons.Default.MusicNote,
+                    null,
+                    tint = Blue,
+                    modifier = Modifier.size(30.dp)
+                )
+
+                Spacer(Modifier.width(10.dp))
+
+                Column(
+                    Modifier.weight(1f)
+                ) {
+
+                    Text(
+            
