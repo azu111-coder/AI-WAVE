@@ -453,14 +453,29 @@ IconButton(
                         )
                     }
 
-                    IconButton(onClick = { playNext() }) {
-                        Icon(
-                            Icons.Default.SkipNext,
-                            null,
-                            tint = Blue
-                        )
-                    }
+                    IconButton(
+    onClick = {
+        val activePlayer = player
+        if (activePlayer != null) {
+            if (playing) {
+                activePlayer.pause()
+            } else {
+                if (activePlayer.currentMediaItem == null) {
+                    playTrack(track)
+                } else {
+                    activePlayer.play()
                 }
+            }
+        }
+    }
+) {
+    Icon(
+        if (playing) Icons.Default.Pause
+        else Icons.Default.PlayArrow,
+        null,
+        tint = Color.White
+    )
+                    }
             }
 
             NavigationBar(
