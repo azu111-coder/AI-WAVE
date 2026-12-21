@@ -190,7 +190,33 @@ DisposableEffect(player) {
         uri?.let { addTrack(it) }
     }
 
-    fun playTrack(track: Track) {
+    
+fun playTrack(track: Track) {
+    val activePlayer = player
+
+    if (activePlayer == null) {
+        Toast.makeText(
+            context,
+            "Плеер ещё подключается. Попробуй через секунду.",
+            Toast.LENGTH_SHORT
+        ).show()
+        return
+    }
+
+    try {
+        selectedTrack = track
+        activePlayer.setMediaItem(MediaItem.fromUri(track.uri))
+        activePlayer.prepare()
+        activePlayer.play()
+    } catch (e: Exception) {
+        Toast.makeText(
+            context,
+            "Не удалось открыть аудио",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+}
+
         try {
             selectedTrack = track
             player.setMediaItem(MediaItem.fromUri(track.uri))
