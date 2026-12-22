@@ -35,7 +35,9 @@ private val Red = Color(0xFFFF4545)
 fun VisualizerScreen(
     selectedMode: VisualizerMode,
     onModeSelected: (VisualizerMode) -> Unit,
+    onOpenShowMode: () -> Unit,
     modifier: Modifier = Modifier
+)
 ) {
     Column(
         modifier = modifier
