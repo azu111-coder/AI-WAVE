@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
+import androidx.compose.ui.text.style.TextAlign
 private val Black = Color(0xFF050505)
 private val White = Color(0xFFF5F5F5)
 private val Green = Color(0xFF35E879)
