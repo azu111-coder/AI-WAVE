@@ -1,7 +1,4 @@
-Kotlin
-
 package com.aiwave.app
-
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -20,23 +17,20 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
@@ -75,23 +69,25 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun iWayApp(incomingUri: Uri?) {
-
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val tracks = remember { mutableStateListOf<Track>() }
 
     var selectedTrack by remember { mutableStateOf<Track?>(null) }
-    var activePlayer by remember { mutableStateOf<MediaController?>(null) }
+    var controller by remember { mutableStateOf<MediaController?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var showFullPlayer by remember { mutableStateOf(false) }
-    var selectedTab by remember { mutableStateOf(0) }
+    var currentPosition by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
 
     fun addTrack(uri: Uri) {
+        if (tracks.any { it.uri == uri }) return
+
         val name = runCatching {
-            var result = "Без названия"
+            var fileName = "Без названия"
+
             context.contentResolver.query(
                 uri,
                 arrayOf(OpenableColumns.DISPLAY_NAME),
@@ -100,22 +96,25 @@ fun iWayApp(incomingUri: Uri?) {
                 null
             )?.use { cursor ->
                 if (cursor.moveToFirst()) {
-                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (index >= 0) result = cursor.getString(index)
+                    val column = cursor.getColumnIndex(
+                        OpenableColumns.DISPLAY_NAME
+                    )
+                    if (column >= 0) {
+                        fileName = cursor.getString(column)
+                    }
                 }
             }
-            result.substringBeforeLast(".")
+
+            fileName.substringBeforeLast(".")
         }.getOrDefault("Новый трек")
 
-        if (tracks.none { it.uri == uri }) {
-            tracks.add(
-                Track(
-                    title = name,
-                    artist = "Локальная музыка",
-                    uri = uri
-                )
+        tracks.add(
+            Track(
+                title = name,
+                artist = "Локальная музыка",
+                uri = uri
             )
-        }
+        )
     }
 
     val audioPicker = rememberLauncherForActivityResult(
@@ -136,7 +135,7 @@ fun iWayApp(incomingUri: Uri?) {
         incomingUri?.let { addTrack(it) }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(context) {
         val token = SessionToken(
             context,
             ComponentName(context, PlaybackService::class.java)
@@ -146,76 +145,83 @@ fun iWayApp(incomingUri: Uri?) {
 
         future.addListener(
             {
-                runCatching {
-                    val controller = future.get()
-                    activePlayer = controller
-
-                    controller.addListener(object : Player.Listener {
-                        override fun onIsPlayingChanged(playing: Boolean) {
-                            isPlaying = playing
-                        }
-                    })
-
-                    isPlaying = controller.isPlaying
-                }
+                controller = runCatching {
+                    future.get()
+                }.getOrNull()
             },
             ContextCompat.getMainExecutor(context)
         )
 
         onDispose {
             MediaController.releaseFuture(future)
-            activePlayer = null
+            controller = null
+        }
+    }
+
+    LaunchedEffect(controller) {
+        while (controller != null) {
+            val player = controller
+
+            if (player != null) {
+                isPlaying = player.isPlaying
+                currentPosition = player.currentPosition.coerceAtLeast(0L)
+                duration = player.duration.coerceAtLeast(0L)
+            }
+
+            delay(500)
         }
     }
 
     fun playTrack(track: Track) {
-        val controller = activePlayer
+        val player = controller
 
-        if (controller == null) {
+        if (player == null) {
             Toast.makeText(
                 context,
-                "Плеер ещё подключается. Попробуй через секунду.",
+                "Плеер подключается. Попробуй ещё раз.",
                 Toast.LENGTH_SHORT
             ).show()
             return
         }
 
-        selectedTrack = track
-
         runCatching {
-            controller.setMediaItem(MediaItem.fromUri(track.uri))
-            controller.prepare()
-            controller.play()
+            selectedTrack = track
+            player.setMediaItem(MediaItem.fromUri(track.uri))
+            player.prepare()
+            player.play()
             isPlaying = true
         }.onFailure {
             Toast.makeText(
                 context,
-                "Не удалось запустить трек",
+                "Не удалось запустить эту песню",
                 Toast.LENGTH_SHORT
             ).show()
         }
     }
 
     fun togglePlayback() {
-        val controller = activePlayer ?: return
+        val player = controller ?: return
 
-        if (controller.isPlaying) {
-            controller.pause()
+        if (player.isPlaying) {
+            player.pause()
         } else {
-            controller.play()
+            player.play()
         }
 
-        isPlaying = controller.isPlaying
+        isPlaying = player.isPlaying
     }
 
     fun playNext() {
         if (tracks.isEmpty()) return
 
-        val currentIndex = tracks.indexOf(selectedTrack)
-        val nextIndex = if (currentIndex < 0 || currentIndex == tracks.lastIndex) {
+        val index = tracks.indexOfFirst {
+            it.uri == selectedTrack?.uri
+        }
+
+        val nextIndex = if (index < 0 || index == tracks.lastIndex) {
             0
         } else {
-            currentIndex + 1
+            index + 1
         }
 
         playTrack(tracks[nextIndex])
@@ -224,11 +230,14 @@ fun iWayApp(incomingUri: Uri?) {
     fun playPrevious() {
         if (tracks.isEmpty()) return
 
-        val currentIndex = tracks.indexOf(selectedTrack)
-        val previousIndex = if (currentIndex <= 0) {
+        val index = tracks.indexOfFirst {
+            it.uri == selectedTrack?.uri
+        }
+
+        val previousIndex = if (index <= 0) {
             tracks.lastIndex
         } else {
-            currentIndex - 1
+            index - 1
         }
 
         playTrack(tracks[previousIndex])
@@ -236,10 +245,10 @@ fun iWayApp(incomingUri: Uri?) {
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            background = Black,
-            surface = DarkGray,
             primary = White,
             onPrimary = Black,
+            background = Black,
+            surface = DarkGray,
             onBackground = White,
             onSurface = White
         )
@@ -252,18 +261,21 @@ fun iWayApp(incomingUri: Uri?) {
                 FullPlayerScreen(
                     track = selectedTrack!!,
                     isPlaying = isPlaying,
+                    currentPosition = currentPosition,
+                    duration = duration,
                     onBack = { showFullPlayer = false },
                     onPlayPause = { togglePlayback() },
                     onNext = { playNext() },
-                    onPrevious = { playPrevious() }
+                    onPrevious = { playPrevious() },
+                    onSeek = { position ->
+                        controller?.seekTo(position)
+                    }
                 )
             } else {
                 MainScreen(
                     tracks = tracks,
                     selectedTrack = selectedTrack,
                     isPlaying = isPlaying,
-                    selectedTab = selectedTab,
-                    onTabChange = { selectedTab = it },
                     onAddTrack = {
                         audioPicker.launch(arrayOf("audio/*"))
                     },
@@ -279,15 +291,11 @@ fun iWayApp(incomingUri: Uri?) {
         }
     }
 }
-Kotlin
-
 @Composable
 fun MainScreen(
     tracks: List<Track>,
     selectedTrack: Track?,
     isPlaying: Boolean,
-    selectedTab: Int,
-    onTabChange: (Int) -> Unit,
     onAddTrack: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     onPlayPause: () -> Unit,
@@ -306,7 +314,7 @@ fun MainScreen(
             .background(Black)
             .padding(horizontal = 20.dp)
     ) {
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -316,7 +324,7 @@ fun MainScreen(
                 Text(
                     text = "iWay",
                     color = White,
-                    fontSize = 34.sp,
+                    fontSize = 36.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-1).sp
                 )
@@ -324,27 +332,37 @@ fun MainScreen(
                 Text(
                     text = "MUSIC YOUR WAY",
                     color = MidGray,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     letterSpacing = 3.sp
                 )
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
-            IconButton(onClick = onAddTrack) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Добавить музыку",
-                    tint = White
+            Button(
+                onClick = onAddTrack,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = White,
+                    contentColor = Black
+                ),
+                shape = CircleShape,
+                contentPadding = PaddingValues(
+                    horizontal = 18.dp,
+                    vertical = 10.dp
+                )
+            ) {
+                Text(
+                    text = "+ ADD",
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
         WallpaperCard()
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -368,45 +386,32 @@ fun MainScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        Row(
+        BasicTextField(
+            value = searchText,
+            onValueChange = { searchText = it },
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(Panel)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = MidGray
-            )
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            BasicTextField(
-                value = searchText,
-                onValueChange = { searchText = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(
-                    color = White,
-                    fontSize = 14.sp
-                ),
-                decorationBox = { innerTextField ->
-                    Box {
-                        if (searchText.isEmpty()) {
-                            Text(
-                                "Поиск музыки",
-                                color = MidGray,
-                                fontSize = 14.sp
-                            )
-                        }
-                        innerTextField()
+                .padding(16.dp),
+            singleLine = true,
+            textStyle = TextStyle(
+                color = White,
+                fontSize = 15.sp
+            ),
+            decorationBox = { innerTextField ->
+                Box {
+                    if (searchText.isEmpty()) {
+                        Text(
+                            text = "Поиск музыки...",
+                            color = MidGray,
+                            fontSize = 15.sp
+                        )
                     }
+                    innerTextField()
                 }
-            )
-        }
+            }
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -420,11 +425,10 @@ fun MainScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = null,
-                        tint = MidGray,
-                        modifier = Modifier.size(48.dp)
+                    Text(
+                        text = "♫",
+                        color = LightGray,
+                        fontSize = 54.sp
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -439,31 +443,24 @@ fun MainScreen(
                         fontSize = 14.sp
                     )
 
-                    if (tracks.isEmpty()) {
-                        Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
 
-                        Button(
-                            onClick = onAddTrack,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = White,
-                                contentColor = Black
-                            )
-                        ) {
-                            Icon(
-                                Icons.Default.Add,
-                                contentDescription = null
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Добавить музыку")
-                        }
+                    Button(
+                        onClick = onAddTrack,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = White,
+                            contentColor = Black
+                        )
+                    ) {
+                        Text("Добавить музыку")
                     }
                 }
             }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                contentPadding = PaddingValues(bottom = 16.dp)
+                contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 itemsIndexed(filteredTracks) { index, track ->
                     TrackRow(
@@ -488,23 +485,25 @@ fun MainScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(DarkGray),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Default.MusicNote,
-                        contentDescription = null,
-                        tint = White
+                    Text(
+                        text = "♫",
+                        color = White,
+                        fontSize = 25.sp
                     )
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text(
-                        selectedTrack.title,
+                        text = selectedTrack.title,
                         color = White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -513,88 +512,31 @@ fun MainScreen(
                     )
 
                     Text(
-                        selectedTrack.artist,
+                        text = selectedTrack.artist,
                         color = MidGray,
                         fontSize = 11.sp
                     )
                 }
 
-                IconButton(onClick = onPlayPause) {
-                    Icon(
-                        if (isPlaying) Icons.Default.Pause
-                        else Icons.Default.PlayArrow,
-                        contentDescription = "Воспроизведение",
-                        tint = White,
-                        modifier = Modifier.size(30.dp)
+                TextButton(onClick = onPlayPause) {
+                    Text(
+                        text = if (isPlaying) "Ⅱ" else "▶",
+                        color = White,
+                        fontSize = 22.sp
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            horizontalArrangement = Arrangement.SpaceAround
-        ) {
-            NavigationItem(
-                icon = Icons.Default.Home,
-                label = "Главная",
-                selected = selectedTab == 0,
-                onClick = { onTabChange(0) }
-            )
-
-            NavigationItem(
-                icon = Icons.Default.LibraryMusic,
-                label = "Музыка",
-                selected = selectedTab == 1,
-                onClick = { onTabChange(1) }
-            )
-
-            NavigationItem(
-                icon = Icons.Default.Person,
-                label = "Профиль",
-                selected = selectedTab == 2,
-                onClick = { onTabChange(2) }
-            )
-        }
-    }
-}
-
-@Composable
-fun NavigationItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) White else MidGray,
-            modifier = Modifier.size(22.dp)
-        )
-
-        Text(
-            text = label,
-            color = if (selected) White else MidGray,
-            fontSize = 10.sp
-        )
+        Spacer(modifier = Modifier.height(14.dp))
     }
 }
 
 @Composable
 fun WallpaperCard() {
-    var wallpaperIndex by remember { mutableIntStateOf(0) }
+    var wallpaperIndex by remember {
+        mutableIntStateOf(0)
+    }
 
     val wallpapers = listOf(
         listOf(Color(0xFF080808), Color(0xFF454545)),
@@ -617,7 +559,9 @@ fun WallpaperCard() {
             .height(155.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(
-                Brush.linearGradient(wallpapers[wallpaperIndex])
+                Brush.linearGradient(
+                    colors = wallpapers[wallpaperIndex]
+                )
             )
             .padding(20.dp)
     ) {
@@ -627,7 +571,7 @@ fun WallpaperCard() {
             Text(
                 text = "YOUR SOUND.",
                 color = White,
-                fontSize = 23.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp
             )
@@ -640,13 +584,11 @@ fun WallpaperCard() {
             )
         }
 
-        Icon(
-            imageVector = Icons.Default.GraphicEq,
-            contentDescription = null,
-            tint = White.copy(alpha = 0.8f),
-            modifier = Modifier
-                .size(38.dp)
-                .align(Alignment.TopEnd)
+        Text(
+            text = "♫",
+            color = White,
+            fontSize = 42.sp,
+            modifier = Modifier.align(Alignment.TopEnd)
         )
     }
 }
@@ -662,11 +604,11 @@ fun TrackRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() }
             .background(
                 if (isSelected) Panel else Color.Transparent
             )
-            .padding(vertical = 11.dp, horizontal = 8.dp),
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -683,16 +625,18 @@ fun TrackRow(
                 .background(DarkGray),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Default.MusicNote,
-                contentDescription = null,
-                tint = if (isSelected) White else LightGray
+            Text(
+                text = "♫",
+                color = LightGray,
+                fontSize = 22.sp
             )
         }
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
             Text(
                 text = track.title,
                 color = White,
@@ -710,25 +654,25 @@ fun TrackRow(
         }
 
         if (isSelected) {
-            Icon(
-                Icons.Default.GraphicEq,
-                contentDescription = "Сейчас играет",
-                tint = White,
-                modifier = Modifier.size(20.dp)
+            Text(
+                text = "♫",
+                color = White,
+                fontSize = 22.sp
             )
         }
     }
 }
-Kotlin
-
 @Composable
 fun FullPlayerScreen(
     track: Track,
     isPlaying: Boolean,
+    currentPosition: Long,
+    duration: Long,
     onBack: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    onPrevious: () -> Unit
+    onPrevious: () -> Unit,
+    onSeek: (Long) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -741,12 +685,11 @@ fun FullPlayerScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Назад",
-                    tint = White,
-                    modifier = Modifier.size(32.dp)
+            TextButton(onClick = onBack) {
+                Text(
+                    text = "↓",
+                    color = White,
+                    fontSize = 28.sp
                 )
             }
 
@@ -755,19 +698,13 @@ fun FullPlayerScreen(
             Text(
                 text = "iWay",
                 color = White,
-                fontSize = 20.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Spacer(modifier = Modifier.weight(1f))
 
-            IconButton(onClick = {}) {
-                Icon(
-                    Icons.Default.MoreVert,
-                    contentDescription = "Меню",
-                    tint = White
-                )
-            }
+            Spacer(modifier = Modifier.width(48.dp))
         }
 
         Spacer(modifier = Modifier.weight(1f))
@@ -779,7 +716,7 @@ fun FullPlayerScreen(
                 .clip(RoundedCornerShape(28.dp))
                 .background(
                     Brush.linearGradient(
-                        listOf(
+                        colors = listOf(
                             Color(0xFF111111),
                             Color(0xFF555555),
                             Color(0xFF151515)
@@ -788,20 +725,19 @@ fun FullPlayerScreen(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.GraphicEq,
-                contentDescription = null,
-                tint = White,
-                modifier = Modifier.size(110.dp)
+            Text(
+                text = "♫",
+                color = White,
+                fontSize = 110.sp
             )
         }
 
-        Spacer(modifier = Modifier.height(42.dp))
+        Spacer(modifier = Modifier.height(38.dp))
 
         Text(
             text = track.title,
             color = White,
-            fontSize = 23.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -815,49 +751,72 @@ fun FullPlayerScreen(
             fontSize = 14.sp
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(30.dp))
 
-        WaveVisualizer(isPlaying = isPlaying)
+        Slider(
+            value = if (duration > 0) {
+                currentPosition.toFloat().coerceIn(
+                    0f,
+                    duration.toFloat()
+                )
+            } else {
+                0f
+            },
+            onValueChange = { onSeek(it.toLong()) },
+            valueRange = 0f..(duration.coerceAtLeast(1L).toFloat()),
+            colors = SliderDefaults.colors(
+                thumbColor = White,
+                activeTrackColor = White,
+                inactiveTrackColor = Panel
+            )
+        )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = formatTime(currentPosition),
+                color = MidGray,
+                fontSize = 11.sp
+            )
+
+            Text(
+                text = formatTime(duration),
+                color = MidGray,
+                fontSize = 11.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(26.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onPrevious) {
-                Icon(
-                    Icons.Default.SkipPrevious,
-                    contentDescription = "Предыдущий трек",
-                    tint = White,
-                    modifier = Modifier.size(38.dp)
-                )
+            TextButton(onClick = onPrevious) {
+                Text("◀|", color = White, fontSize = 25.sp)
             }
 
-            IconButton(
+            Button(
                 onClick = onPlayPause,
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(White)
+                modifier = Modifier.size(72.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = White,
+                    contentColor = Black
+                ),
+                contentPadding = PaddingValues(0.dp)
             ) {
-                Icon(
-                    if (isPlaying) Icons.Default.Pause
-                    else Icons.Default.PlayArrow,
-                    contentDescription = "Воспроизведение",
-                    tint = Black,
-                    modifier = Modifier.size(42.dp)
+                Text(
+                    text = if (isPlaying) "Ⅱ" else "▶",
+                    fontSize = 30.sp
                 )
             }
 
-            IconButton(onClick = onNext) {
-                Icon(
-                    Icons.Default.SkipNext,
-                    contentDescription = "Следующий трек",
-                    tint = White,
-                    modifier = Modifier.size(38.dp)
-                )
+            TextButton(onClick = onNext) {
+                Text("|▶", color = White, fontSize = 25.sp)
             }
         }
 
@@ -874,88 +833,8 @@ fun FullPlayerScreen(
     }
 }
 
-@Composable
-
-@Composable
-fun WaveVisualizer(isPlaying: Boolean) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(55.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        repeat(31) { index ->
-            val barHeight = if (isPlaying) {
-                (12 + (index * 17 % 36)).dp
-            } else {
-                8.dp
-            }
-
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 2.dp)
-                    .width(3.dp)
-                    .height(barHeight)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(LightGray)
-            )
-        }
-    }
-}
- {
-    val animatedValues = remember {
-        List(31) { index ->
-            Animatable(
-                0.15f + (index % 5) * 0.08f
-            )
-        }
-    }
-
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) {
-            while (true) {
-                animatedValues.forEachIndexed { index, value ->
-                    value.animateTo(
-                        targetValue = 0.15f + kotlin.random.Random.nextFloat() * 0.85f,
-                        animationSpec = androidx.compose.animation.core.tween(
-                            durationMillis = 250 + (index % 5) * 60
-                        )
-                    )
-                }
-            }
-        } else {
-            animatedValues.forEach {
-                it.animateTo(
-                    0.15f,
-                    animationSpec = androidx.compose.animation.core.tween(300)
-                )
-            }
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(55.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        animatedValues.forEach { value ->
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 2.dp)
-                    .width(3.dp)
-                    .fillMaxHeight(value.value)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(LightGray)
-            )
-        }
-    }
-}
-
 fun formatTime(milliseconds: Long): String {
-    val totalSeconds = (milliseconds / 1000).coerceAtLeast(0)
+    val totalSeconds = (milliseconds / 1000).coerceAtLeast(0L)
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
 
