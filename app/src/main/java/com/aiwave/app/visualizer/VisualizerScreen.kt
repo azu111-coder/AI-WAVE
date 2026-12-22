@@ -71,8 +71,23 @@ fun VisualizerScreen(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            VisualizerPreview(selectedMode)
+           
+        VisualizerPreview(selectedMode)Text(
+    text = "OPEN SHOW MODE  ↗",
+    color = Color.Black,
+    fontSize = 13.sp,
+    fontWeight = FontWeight.Bold,
+    modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 12.dp)
+        .clip(RoundedCornerShape(8.dp))
+        .background(Color.White)
+        .clickable { onOpenShowMode() }
+        .padding(16.dp),
+    textAlign = TextAlign.Center
+)
         }
+        
 
         Spacer(Modifier.height(24.dp))
 
