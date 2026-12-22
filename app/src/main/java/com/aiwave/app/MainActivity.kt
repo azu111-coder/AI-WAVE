@@ -35,6 +35,11 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.aiwave.app.visualizer.ShowModeScreen
+import com.aiwave.app.visualizer.VisualizerMode
+import com.aiwave.app.visualizer.VisualizerPresets
+import com.aiwave.app.visualizer.VisualizerScreen
+import com.aiwave.app.visualizer.VisualizerSettings
 import kotlinx.coroutines.delay
 
 private val Black = Color(0xFF000000)
@@ -50,7 +55,7 @@ data class Track(
 )
 
 enum class AppTab {
-    HOME, SEARCH, LIBRARY, PRESETS, SETTINGS
+    HOME, SEARCH, LIBRARY, PRESETS, VISUAL, SETTINGS
 }
 
 class MainActivity : ComponentActivity() {
@@ -85,9 +90,19 @@ fun iWayApp(incomingUri: Uri?) {
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var showFullPlayer by remember { mutableStateOf(false) }
+    var showShowMode by remember { mutableStateOf(false) }
     var currentPosition by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
+
+    var selectedVisualMode by remember {
+        mutableStateOf(VisualizerSettings.loadMode(context))
+    }
+
+    fun changeVisualMode(mode: VisualizerMode) {
+        selectedVisualMode = mode
+        VisualizerSettings.saveMode(context, mode)
+    }
 
     fun addTrack(uri: Uri) {
         if (tracks.any { it.uri == uri }) return
@@ -266,43 +281,59 @@ fun iWayApp(incomingUri: Uri?) {
             color = Black
         ) {
 
-            if (showFullPlayer && selectedTrack != null) {
+            when {
+                showShowMode && selectedTrack != null -> {
+                    ShowModeScreen(
+                        selectedMode = selectedVisualMode,
+                        onModeSelected = { changeVisualMode(it) },
+                        trackTitle = selectedTrack!!.title,
+                        isPlaying = isPlaying,
+                        onPlayPause = { togglePlayback() },
+                        onExit = { showShowMode = false }
+                    )
+                }
 
-                FullPlayerScreen(
-                    track = selectedTrack!!,
-                    isPlaying = isPlaying,
-                    currentPosition = currentPosition,
-                    duration = duration,
-                    onBack = { showFullPlayer = false },
-                    onPlayPause = { togglePlayback() },
-                    onNext = { playNext() },
-                    onPrevious = { playPrevious() },
-                    onSeek = { controller?.seekTo(it) }
-                )
+                showFullPlayer && selectedTrack != null -> {
+                    FullPlayerScreen(
+                        track = selectedTrack!!,
+                        isPlaying = isPlaying,
+                        currentPosition = currentPosition,
+                        duration = duration,
+                        onBack = { showFullPlayer = false },
+                        onPlayPause = { togglePlayback() },
+                        onNext = { playNext() },
+                        onPrevious = { playPrevious() },
+                        onSeek = { controller?.seekTo(it) }
+                    )
+                }
 
-            } else {
-
-                MainNavigation(
-                    selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it },
-                    tracks = tracks,
-                    selectedTrack = selectedTrack,
-                    isPlaying = isPlaying,
-                    onAddTrack = {
-                        audioPicker.launch(arrayOf("audio/*"))
-                    },
-                    onPlayTrack = { playTrack(it) },
-                    onPlayPause = { togglePlayback() },
-                    onOpenPlayer = {
-                        if (selectedTrack != null) {
-                            showFullPlayer = true
+                else -> {
+                    MainNavigation(
+                        selectedTab = selectedTab,
+                        onTabSelected = { selectedTab = it },
+                        tracks = tracks,
+                        selectedTrack = selectedTrack,
+                        isPlaying = isPlaying,
+                        selectedVisualMode = selectedVisualMode,
+                        onVisualModeSelected = { changeVisualMode(it) },
+                        onOpenShowMode = { showShowMode = true },
+                        onAddTrack = {
+                            audioPicker.launch(arrayOf("audio/*"))
+                        },
+                        onPlayTrack = { playTrack(it) },
+                        onPlayPause = { togglePlayback() },
+                        onOpenPlayer = {
+                            if (selectedTrack != null) {
+                                showFullPlayer = true
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     }
 }
+
 @Composable
 fun MainNavigation(
     selectedTab: AppTab,
@@ -310,6 +341,9 @@ fun MainNavigation(
     tracks: List<Track>,
     selectedTrack: Track?,
     isPlaying: Boolean,
+    selectedVisualMode: VisualizerMode,
+    onVisualModeSelected: (VisualizerMode) -> Unit,
+    onOpenShowMode: () -> Unit,
     onAddTrack: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     onPlayPause: () -> Unit,
@@ -337,6 +371,11 @@ fun MainNavigation(
 
                 AppTab.PRESETS -> PresetsScreen()
 
+                AppTab.VISUAL -> VisualizerScreen(
+                    selectedMode = selectedVisualMode,
+                    onModeSelected = onVisualModeSelected
+                )
+
                 AppTab.SETTINGS -> SettingsScreen()
             }
         }
@@ -359,6 +398,7 @@ fun MainNavigation(
                 AppTab.SEARCH to "SEARCH",
                 AppTab.LIBRARY to "LIBRARY",
                 AppTab.PRESETS to "PRESETS",
+                AppTab.VISUAL to "VISUAL",
                 AppTab.SETTINGS to "SETTINGS"
             )
 
@@ -373,6 +413,7 @@ fun MainNavigation(
                                 AppTab.SEARCH -> "⌕"
                                 AppTab.LIBRARY -> "♫"
                                 AppTab.PRESETS -> "≋"
+                                AppTab.VISUAL -> "◉"
                                 AppTab.SETTINGS -> "⚙"
                             },
                             fontSize = 21.sp,
@@ -398,7 +439,6 @@ fun MainNavigation(
         }
     }
 }
-
 @Composable
 fun ScreenTitle(
     title: String,
@@ -793,10 +833,9 @@ fun SettingsScreen() {
             letterSpacing = 2.sp
         )
 
-        SettingsSwitch(
-            "PIXEL STYLE",
-            pixelStyle
-        ) { pixelStyle = it }
+        SettingsSwitch("PIXEL STYLE", pixelStyle) {
+            pixelStyle = it
+        }
 
         Divider(color = BorderGray)
 
@@ -808,10 +847,9 @@ fun SettingsScreen() {
             modifier = Modifier.padding(top = 20.dp)
         )
 
-        SettingsSwitch(
-            "GAPLESS PLAYBACK",
-            gapless
-        ) { gapless = it }
+        SettingsSwitch("GAPLESS PLAYBACK", gapless) {
+            gapless = it
+        }
 
         Divider(color = BorderGray)
 
@@ -823,10 +861,9 @@ fun SettingsScreen() {
             modifier = Modifier.padding(top = 20.dp)
         )
 
-        SettingsSwitch(
-            "PLAYER NOTIFICATIONS",
-            notifications
-        ) { notifications = it }
+        SettingsSwitch("PLAYER NOTIFICATIONS", notifications) {
+            notifications = it
+        }
 
         Divider(color = BorderGray)
 
