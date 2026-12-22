@@ -3,7 +3,6 @@ package com.aiwave.app
 
 import android.media.audiofx.Equalizer
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -22,6 +21,7 @@ object AudioEqualizer {
             equalizer = Equalizer(0, sessionId).apply {
                 enabled = true
             }
+
             isAvailable = true
         } catch (_: Exception) {
             equalizer = null
@@ -38,9 +38,12 @@ object AudioEqualizer {
             val maximum = range[1].toInt()
 
             for (i in 0 until eq.numberOfBands.toInt()) {
-                val frequency = eq.getCenterFreq(i.toShort()) / 1000f
+
+                val frequency =
+                    eq.getCenterFreq(i.toShort()) / 1000f
 
                 val gain = when (name) {
+
                     "BASS BOOST" ->
                         if (frequency < 250) 6f
                         else if (frequency < 500) 3f
@@ -84,10 +87,14 @@ object AudioEqualizer {
                     .toInt()
                     .coerceIn(minimum, maximum)
 
-                eq.setBandLevel(i.toShort(), level.toShort())
+                eq.setBandLevel(
+                    i.toShort(),
+                    level.toShort()
+                )
             }
 
             true
+
         } catch (_: Exception) {
             false
         }
@@ -122,14 +129,14 @@ class PlaybackService : MediaSessionService() {
         val player = ExoPlayer.Builder(this).build()
 
         try {
-            val sessionId = Util.generateAudioSessionId(this)
+            val sessionId = player.audioSessionId
 
             if (sessionId != 0 && sessionId != -1) {
-                player.setAudioSessionId(sessionId)
                 AudioEqualizer.attach(sessionId)
             }
+
         } catch (_: Exception) {
-            // Playback continues even if equalizer is unavailable.
+            // Playback continues without equalizer.
         }
 
         mediaSession = MediaSession.Builder(this, player)
@@ -143,13 +150,17 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+
         mediaSession?.let { session ->
+
             AudioEqualizer.release()
+
             session.player.release()
             session.release()
         }
 
         mediaSession = null
+
         super.onDestroy()
     }
 }
