@@ -875,7 +875,35 @@ fun FullPlayerScreen(
 }
 
 @Composable
+
+@Composable
 fun WaveVisualizer(isPlaying: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(55.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(31) { index ->
+            val barHeight = if (isPlaying) {
+                (12 + (index * 17 % 36)).dp
+            } else {
+                8.dp
+            }
+
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 2.dp)
+                    .width(3.dp)
+                    .height(barHeight)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(LightGray)
+            )
+        }
+    }
+}
+ {
     val animatedValues = remember {
         List(31) { index ->
             Animatable(
