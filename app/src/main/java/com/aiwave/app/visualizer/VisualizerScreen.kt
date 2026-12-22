@@ -37,7 +37,6 @@ fun VisualizerScreen(
     onModeSelected: (VisualizerMode) -> Unit,
     onOpenShowMode: () -> Unit,
     modifier: Modifier = Modifier
-)
 ) {
     Column(
         modifier = modifier
@@ -60,19 +59,20 @@ fun VisualizerScreen(
         )
 
         Spacer(Modifier.height(24.dp))
+Box(
+    modifier = Modifier
+        .fillMaxWidth()
+        .height(190.dp)
+        .background(
+            Color(0xFF111111),
+            RoundedCornerShape(16.dp)
+        ),
+    contentAlignment = Alignment.Center
+) {
+    VisualizerPreview(selectedMode)
+}
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(190.dp)
-                .background(
-                    Color(0xFF111111),
-                    RoundedCornerShape(16.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-           
-        VisualizerPreview(selectedMode)Text(
+Text(
     text = "OPEN SHOW MODE  ↗",
     color = Color.Black,
     fontSize = 13.sp,
@@ -86,7 +86,6 @@ fun VisualizerScreen(
         .padding(16.dp),
     textAlign = TextAlign.Center
 )
-        }
         
 
         Spacer(Modifier.height(24.dp))
