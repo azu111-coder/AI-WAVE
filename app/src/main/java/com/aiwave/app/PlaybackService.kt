@@ -1,10 +1,117 @@
 
 package com.aiwave.app
 
+import android.media.audiofx.Equalizer
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
+object AudioEqualizer {
+
+    private var equalizer: Equalizer? = null
+
+    var isAvailable = false
+        private set
+
+    fun attach(sessionId: Int) {
+        release()
+
+        try {
+            equalizer = Equalizer(0, sessionId).apply {
+                enabled = true
+            }
+            isAvailable = true
+        } catch (_: Exception) {
+            equalizer = null
+            isAvailable = false
+        }
+    }
+
+    fun applyPreset(name: String): Boolean {
+        val eq = equalizer ?: return false
+
+        return try {
+            val range = eq.bandLevelRange
+            val minimum = range[0].toInt()
+            val maximum = range[1].toInt()
+
+            for (i in 0 until eq.numberOfBands.toInt()) {
+                val frequency = eq.getCenterFreq(i.toShort()) / 1000f
+
+                val gain = when (name) {
+                    "BASS BOOST" ->
+                        if (frequency < 250) 6f
+                        else if (frequency < 500) 3f
+                        else 0f
+
+                    "ROCK" ->
+                        if (frequency < 200) 4f
+                        else if (frequency > 4000) 4f
+                        else 0f
+
+                    "POP" ->
+                        if (frequency < 150 || frequency > 5000) 3f
+                        else 0f
+
+                    "JAZZ" ->
+                        if (frequency < 150 || frequency > 6000) 2f
+                        else 0f
+
+                    "CLASSICAL" ->
+                        if (frequency < 100) 2f
+                        else if (frequency > 8000) 2f
+                        else 0f
+
+                    "ELECTRONIC" ->
+                        if (frequency < 250 || frequency > 5000) 5f
+                        else if (frequency in 500f..2000f) -2f
+                        else 0f
+
+                    "VOCAL" ->
+                        if (frequency in 500f..3000f) 4f
+                        else 0f
+
+                    "TREBLE BOOST" ->
+                        if (frequency > 3000) 6f
+                        else 0f
+
+                    else -> 0f
+                }
+
+                val level = (gain * 100)
+                    .toInt()
+                    .coerceIn(minimum, maximum)
+
+                eq.setBandLevel(i.toShort(), level.toShort())
+            }
+
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun setEnabled(enabled: Boolean) {
+        try {
+            equalizer?.enabled = enabled
+        } catch (_: Exception) {
+        }
+    }
+
+    fun release() {
+        try {
+            equalizer?.release()
+        } catch (_: Exception) {
+        }
+
+        equalizer = null
+        isAvailable = false
+    }
+}
+
+@UnstableApi
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
@@ -13,6 +120,17 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
 
         val player = ExoPlayer.Builder(this).build()
+
+        try {
+            val sessionId = Util.generateAudioSessionId(this)
+
+            if (sessionId != 0 && sessionId != -1) {
+                player.setAudioSessionId(sessionId)
+                AudioEqualizer.attach(sessionId)
+            }
+        } catch (_: Exception) {
+            // Playback continues even if equalizer is unavailable.
+        }
 
         mediaSession = MediaSession.Builder(this, player)
             .build()
@@ -26,6 +144,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         mediaSession?.let { session ->
+            AudioEqualizer.release()
             session.player.release()
             session.release()
         }
@@ -34,4 +153,3 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 }
-
