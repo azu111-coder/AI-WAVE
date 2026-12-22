@@ -372,9 +372,10 @@ fun MainNavigation(
                 AppTab.PRESETS -> PresetsScreen()
 
                 AppTab.VISUAL -> VisualizerScreen(
-                    selectedMode = selectedVisualMode,
-                    onModeSelected = onVisualModeSelected
-                )
+    selectedMode = selectedVisualMode,
+    onModeSelected = onVisualModeSelected,
+    onOpenShowMode = onOpenShowMode
+)
 
                 AppTab.SETTINGS -> SettingsScreen()
             }
