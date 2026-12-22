@@ -1,4 +1,6 @@
+
 package com.aiwave.app
+
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -35,18 +37,21 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
 
-private val Black = Color(0xFF080808)
-private val DarkGray = Color(0xFF171717)
-private val Panel = Color(0xFF222222)
-private val MidGray = Color(0xFF777777)
-private val LightGray = Color(0xFFBDBDBD)
-private val White = Color(0xFFF5F5F5)
+private val Black = Color(0xFF000000)
+private val White = Color(0xFFFFFFFF)
+private val Panel = Color(0xFF151515)
+private val MidGray = Color(0xFF888888)
+private val BorderGray = Color(0xFF333333)
 
 data class Track(
     val title: String,
     val artist: String,
     val uri: Uri
 )
+
+enum class AppTab {
+    HOME, SEARCH, LIBRARY, PRESETS, SETTINGS
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -71,6 +76,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun iWayApp(incomingUri: Uri?) {
+
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val tracks = remember { mutableStateListOf<Track>() }
@@ -81,6 +87,7 @@ fun iWayApp(incomingUri: Uri?) {
     var showFullPlayer by remember { mutableStateOf(false) }
     var currentPosition by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+    var selectedTab by remember { mutableStateOf(AppTab.HOME) }
 
     fun addTrack(uri: Uri) {
         if (tracks.any { it.uri == uri }) return
@@ -136,12 +143,16 @@ fun iWayApp(incomingUri: Uri?) {
     }
 
     DisposableEffect(context) {
+
         val token = SessionToken(
             context,
             ComponentName(context, PlaybackService::class.java)
         )
 
-        val future = MediaController.Builder(context, token).buildAsync()
+        val future = MediaController.Builder(
+            context,
+            token
+        ).buildAsync()
 
         future.addListener(
             {
@@ -164,7 +175,8 @@ fun iWayApp(incomingUri: Uri?) {
 
             if (player != null) {
                 isPlaying = player.isPlaying
-                currentPosition = player.currentPosition.coerceAtLeast(0L)
+                currentPosition =
+                    player.currentPosition.coerceAtLeast(0L)
                 duration = player.duration.coerceAtLeast(0L)
             }
 
@@ -218,11 +230,9 @@ fun iWayApp(incomingUri: Uri?) {
             it.uri == selectedTrack?.uri
         }
 
-        val nextIndex = if (index < 0 || index == tracks.lastIndex) {
-            0
-        } else {
-            index + 1
-        }
+        val nextIndex =
+            if (index < 0 || index == tracks.lastIndex) 0
+            else index + 1
 
         playTrack(tracks[nextIndex])
     }
@@ -234,11 +244,9 @@ fun iWayApp(incomingUri: Uri?) {
             it.uri == selectedTrack?.uri
         }
 
-        val previousIndex = if (index <= 0) {
-            tracks.lastIndex
-        } else {
-            index - 1
-        }
+        val previousIndex =
+            if (index <= 0) tracks.lastIndex
+            else index - 1
 
         playTrack(tracks[previousIndex])
     }
@@ -248,7 +256,7 @@ fun iWayApp(incomingUri: Uri?) {
             primary = White,
             onPrimary = Black,
             background = Black,
-            surface = DarkGray,
+            surface = Panel,
             onBackground = White,
             onSurface = White
         )
@@ -257,7 +265,9 @@ fun iWayApp(incomingUri: Uri?) {
             modifier = Modifier.fillMaxSize(),
             color = Black
         ) {
+
             if (showFullPlayer && selectedTrack != null) {
+
                 FullPlayerScreen(
                     track = selectedTrack!!,
                     isPlaying = isPlaying,
@@ -267,12 +277,14 @@ fun iWayApp(incomingUri: Uri?) {
                     onPlayPause = { togglePlayback() },
                     onNext = { playNext() },
                     onPrevious = { playPrevious() },
-                    onSeek = { position ->
-                        controller?.seekTo(position)
-                    }
+                    onSeek = { controller?.seekTo(it) }
                 )
+
             } else {
-                MainScreen(
+
+                MainNavigation(
+                    selectedTab = selectedTab,
+                    onTabSelected = { selectedTab = it },
                     tracks = tracks,
                     selectedTrack = selectedTrack,
                     isPlaying = isPlaying,
@@ -292,7 +304,9 @@ fun iWayApp(incomingUri: Uri?) {
     }
 }
 @Composable
-fun MainScreen(
+fun MainNavigation(
+    selectedTab: AppTab,
+    onTabSelected: (AppTab) -> Unit,
     tracks: List<Track>,
     selectedTrack: Track?,
     isPlaying: Boolean,
@@ -301,43 +315,148 @@ fun MainScreen(
     onPlayPause: () -> Unit,
     onOpenPlayer: () -> Unit
 ) {
-    var searchText by remember { mutableStateOf("") }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Black)
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            when (selectedTab) {
+                AppTab.HOME -> HomeScreen(
+                    tracks, selectedTrack, isPlaying,
+                    onAddTrack, onPlayTrack, onPlayPause, onOpenPlayer
+                )
 
-    val filteredTracks = tracks.filter {
-        it.title.contains(searchText, ignoreCase = true) ||
-        it.artist.contains(searchText, ignoreCase = true)
+                AppTab.SEARCH -> SearchScreen(
+                    tracks, selectedTrack, onPlayTrack
+                )
+
+                AppTab.LIBRARY -> LibraryScreen(
+                    tracks, selectedTrack, onPlayTrack, onAddTrack
+                )
+
+                AppTab.PRESETS -> PresetsScreen()
+
+                AppTab.SETTINGS -> SettingsScreen()
+            }
+        }
+
+        if (selectedTrack != null) {
+            MiniPlayer(
+                track = selectedTrack,
+                isPlaying = isPlaying,
+                onPlayPause = onPlayPause,
+                onClick = onOpenPlayer
+            )
+        }
+
+        NavigationBar(
+            containerColor = Black,
+            contentColor = White
+        ) {
+            val tabs = listOf(
+                AppTab.HOME to "HOME",
+                AppTab.SEARCH to "SEARCH",
+                AppTab.LIBRARY to "LIBRARY",
+                AppTab.PRESETS to "PRESETS",
+                AppTab.SETTINGS to "SETTINGS"
+            )
+
+            tabs.forEach { (tab, label) ->
+                NavigationBarItem(
+                    selected = selectedTab == tab,
+                    onClick = { onTabSelected(tab) },
+                    icon = {
+                        Text(
+                            text = when (tab) {
+                                AppTab.HOME -> "⌂"
+                                AppTab.SEARCH -> "⌕"
+                                AppTab.LIBRARY -> "♫"
+                                AppTab.PRESETS -> "≋"
+                                AppTab.SETTINGS -> "⚙"
+                            },
+                            fontSize = 21.sp,
+                            color = White
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = label,
+                            fontSize = 8.sp,
+                            letterSpacing = 1.sp
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = White,
+                        selectedTextColor = White,
+                        unselectedIconColor = MidGray,
+                        unselectedTextColor = MidGray,
+                        indicatorColor = Panel
+                    )
+                )
+            }
+        }
     }
+}
 
+@Composable
+fun ScreenTitle(
+    title: String,
+    subtitle: String
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            text = title,
+            color = White,
+            fontSize = 27.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 2.sp
+        )
+        Text(
+            text = subtitle,
+            color = MidGray,
+            fontSize = 10.sp,
+            letterSpacing = 3.sp
+        )
+    }
+}
+
+@Composable
+fun HomeScreen(
+    tracks: List<Track>,
+    selectedTrack: Track?,
+    isPlaying: Boolean,
+    onAddTrack: () -> Unit,
+    onPlayTrack: (Track) -> Unit,
+    onPlayPause: () -> Unit,
+    onOpenPlayer: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Black)
             .padding(horizontal = 20.dp)
     ) {
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(Modifier.height(28.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text(
-                    text = "iWay",
+                    "iWΛY",
                     color = White,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1).sp
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.sp
                 )
-
                 Text(
-                    text = "MUSIC YOUR WAY",
+                    "MUSIC YOUR WAY_",
                     color = MidGray,
-                    fontSize = 10.sp,
+                    fontSize = 9.sp,
                     letterSpacing = 3.sp
                 )
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
 
             Button(
                 onClick = onAddTrack,
@@ -345,106 +464,82 @@ fun MainScreen(
                     containerColor = White,
                     contentColor = Black
                 ),
-                shape = CircleShape,
-                contentPadding = PaddingValues(
-                    horizontal = 18.dp,
-                    vertical = 10.dp
-                )
+                shape = RoundedCornerShape(8.dp)
             ) {
-                Text(
-                    text = "+ ADD",
-                    fontWeight = FontWeight.Bold
-                )
+                Text("+ ADD", fontWeight = FontWeight.Black)
             }
         }
 
-        Spacer(modifier = Modifier.height(26.dp))
+        Spacer(Modifier.height(25.dp))
 
-        WallpaperCard()
-
-        Spacer(modifier = Modifier.height(26.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Медиатека",
-                color = White,
-                fontSize = 23.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Text(
-                text = "${tracks.size} треков",
-                color = MidGray,
-                fontSize = 12.sp
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        BasicTextField(
-            value = searchText,
-            onValueChange = { searchText = it },
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Panel)
-                .padding(16.dp),
-            singleLine = true,
-            textStyle = TextStyle(
-                color = White,
-                fontSize = 15.sp
-            ),
-            decorationBox = { innerTextField ->
-                Box {
-                    if (searchText.isEmpty()) {
-                        Text(
-                            text = "Поиск музыки...",
-                            color = MidGray,
-                            fontSize = 15.sp
+                .height(155.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFF000000),
+                            Color(0xFF292929),
+                            Color(0xFF000000)
                         )
-                    }
-                    innerTextField()
-                }
+                    )
+                )
+                .padding(18.dp)
+        ) {
+            Column(
+                modifier = Modifier.align(Alignment.BottomStart)
+            ) {
+                Text(
+                    "YOUR SOUND.",
+                    color = White,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 2.sp
+                )
+                Text(
+                    "YOUR WORLD.",
+                    color = White,
+                    fontSize = 12.sp,
+                    letterSpacing = 3.sp
+                )
             }
+
+            Text(
+                "01 / iWAY",
+                color = MidGray,
+                fontSize = 10.sp,
+                modifier = Modifier.align(Alignment.TopEnd)
+            )
+        }
+
+        Spacer(Modifier.height(25.dp))
+
+        ScreenTitle(
+            "RECENT MUSIC",
+            "YOUR PERSONAL COLLECTION"
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp))
 
-        if (filteredTracks.isEmpty()) {
+        if (tracks.isEmpty()) {
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("♫", color = White, fontSize = 50.sp)
+                    Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "♫",
-                        color = LightGray,
-                        fontSize = 54.sp
+                        "YOUR LIBRARY IS EMPTY",
+                        color = White,
+                        fontSize = 12.sp,
+                        letterSpacing = 1.sp
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = if (tracks.isEmpty()) {
-                            "Твоя музыка появится здесь"
-                        } else {
-                            "Ничего не найдено"
-                        },
-                        color = MidGray,
-                        fontSize = 14.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
+                    Spacer(Modifier.height(15.dp))
                     Button(
                         onClick = onAddTrack,
                         colors = ButtonDefaults.buttonColors(
@@ -452,17 +547,16 @@ fun MainScreen(
                             contentColor = Black
                         )
                     ) {
-                        Text("Добавить музыку")
+                        Text("ADD FIRST TRACK")
                     }
                 }
             }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                itemsIndexed(filteredTracks) { index, track ->
+                itemsIndexed(tracks) { index, track ->
                     TrackRow(
                         track = track,
                         number = index + 1,
@@ -472,124 +566,382 @@ fun MainScreen(
                 }
             }
         }
-
-        if (selectedTrack != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Panel)
-                    .clickable { onOpenPlayer() }
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(DarkGray),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "♫",
-                        color = White,
-                        fontSize = 25.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = selectedTrack.title,
-                        color = White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Text(
-                        text = selectedTrack.artist,
-                        color = MidGray,
-                        fontSize = 11.sp
-                    )
-                }
-
-                TextButton(onClick = onPlayPause) {
-                    Text(
-                        text = if (isPlaying) "Ⅱ" else "▶",
-                        color = White,
-                        fontSize = 22.sp
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
     }
 }
 
 @Composable
-fun WallpaperCard() {
-    var wallpaperIndex by remember {
-        mutableIntStateOf(0)
-    }
+fun SearchScreen(
+    tracks: List<Track>,
+    selectedTrack: Track?,
+    onPlayTrack: (Track) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
 
-    val wallpapers = listOf(
-        listOf(Color(0xFF080808), Color(0xFF454545)),
-        listOf(Color(0xFF171717), Color(0xFF666666)),
-        listOf(Color(0xFF050505), Color(0xFF292929)),
-        listOf(Color(0xFF252525), Color(0xFF777777)),
-        listOf(Color(0xFF101010), Color(0xFF555555))
-    )
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(7000)
-            wallpaperIndex = (wallpaperIndex + 1) % wallpapers.size
-        }
-    }
-
-    Box(
+    Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(155.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = wallpapers[wallpaperIndex]
-                )
-            )
+            .fillMaxSize()
+            .background(Black)
             .padding(20.dp)
     ) {
-        Column(
-            modifier = Modifier.align(Alignment.BottomStart)
-        ) {
-            Text(
-                text = "YOUR SOUND.",
-                color = White,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
-            )
+        Spacer(Modifier.height(25.dp))
 
+        ScreenTitle("SEARCH", "FIND YOUR MUSIC")
+
+        Spacer(Modifier.height(25.dp))
+
+        BasicTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(Panel)
+                .padding(16.dp),
+            singleLine = true,
+            textStyle = TextStyle(
+                color = White,
+                fontSize = 15.sp
+            ),
+            decorationBox = { inner ->
+                Box {
+                    if (query.isEmpty()) {
+                        Text(
+                            "SEARCH TRACKS...",
+                            color = MidGray,
+                            fontSize = 13.sp
+                        )
+                    }
+                    inner()
+                }
+            }
+        )
+
+        Spacer(Modifier.height(18.dp))
+
+        val results = tracks.filter {
+            it.title.contains(query, true) ||
+                it.artist.contains(query, true)
+        }
+
+        LazyColumn {
+            itemsIndexed(results) { index, track ->
+                TrackRow(
+                    track = track,
+                    number = index + 1,
+                    isSelected = selectedTrack?.uri == track.uri,
+                    onClick = { onPlayTrack(track) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun LibraryScreen(
+    tracks: List<Track>,
+    selectedTrack: Track?,
+    onPlayTrack: (Track) -> Unit,
+    onAddTrack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Black)
+            .padding(20.dp)
+    ) {
+        Spacer(Modifier.height(25.dp))
+
+        ScreenTitle("LIBRARY", "ALL YOUR TRACKS")
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            "${tracks.size} TRACKS",
+            color = MidGray,
+            fontSize = 11.sp,
+            letterSpacing = 2.sp
+        )
+
+        Spacer(Modifier.height(15.dp))
+
+        LazyColumn(
+            modifier = Modifier.weight(1f)
+        ) {
+            itemsIndexed(tracks) { index, track ->
+                TrackRow(
+                    track = track,
+                    number = index + 1,
+                    isSelected = selectedTrack?.uri == track.uri,
+                    onClick = { onPlayTrack(track) }
+                )
+            }
+        }
+
+        Button(
+            onClick = onAddTrack,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = White,
+                contentColor = Black
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("+ ADD MUSIC")
+        }
+    }
+}
+@Composable
+fun PresetsScreen() {
+    var selectedPreset by remember { mutableStateOf("NORMAL") }
+
+    val presets = listOf(
+        "NORMAL",
+        "BASS BOOST",
+        "ROCK",
+        "POP",
+        "JAZZ",
+        "CLASSICAL",
+        "ELECTRONIC",
+        "VOCAL",
+        "TREBLE BOOST"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Black)
+            .padding(20.dp)
+    ) {
+        Spacer(Modifier.height(25.dp))
+
+        ScreenTitle("PRESETS", "SHAPE YOUR SOUND")
+
+        Spacer(Modifier.height(25.dp))
+
+        Text(
+            "EQUALIZER",
+            color = White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp
+        )
+
+        Spacer(Modifier.height(15.dp))
+
+        presets.forEach { preset ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (selectedPreset == preset) White else Panel
+                    )
+                    .clickable { selectedPreset = preset }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = preset,
+                    color = if (selectedPreset == preset) Black else White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                if (selectedPreset == preset) {
+                    Text("✓", color = Black, fontSize = 18.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(15.dp))
+
+        Text(
+            "Выбор пресета пока сохраняется только на экране. " +
+                "Подключение настоящего эквалайзера сделаем следующим этапом.",
+            color = MidGray,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+fun SettingsScreen() {
+    var pixelStyle by remember { mutableStateOf(true) }
+    var gapless by remember { mutableStateOf(false) }
+    var notifications by remember { mutableStateOf(true) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Black)
+            .padding(20.dp)
+    ) {
+        Spacer(Modifier.height(25.dp))
+
+        ScreenTitle("SETTINGS", "PERSONALIZE YOUR iWAY")
+
+        Spacer(Modifier.height(25.dp))
+
+        Text(
+            "APPEARANCE",
+            color = MidGray,
+            fontSize = 10.sp,
+            letterSpacing = 2.sp
+        )
+
+        SettingsSwitch(
+            "PIXEL STYLE",
+            pixelStyle
+        ) { pixelStyle = it }
+
+        Divider(color = BorderGray)
+
+        Text(
+            "PLAYBACK",
+            color = MidGray,
+            fontSize = 10.sp,
+            letterSpacing = 2.sp,
+            modifier = Modifier.padding(top = 20.dp)
+        )
+
+        SettingsSwitch(
+            "GAPLESS PLAYBACK",
+            gapless
+        ) { gapless = it }
+
+        Divider(color = BorderGray)
+
+        Text(
+            "NOTIFICATIONS",
+            color = MidGray,
+            fontSize = 10.sp,
+            letterSpacing = 2.sp,
+            modifier = Modifier.padding(top = 20.dp)
+        )
+
+        SettingsSwitch(
+            "PLAYER NOTIFICATIONS",
+            notifications
+        ) { notifications = it }
+
+        Divider(color = BorderGray)
+
+        Spacer(Modifier.height(25.dp))
+
+        Text(
+            "iWAY MUSIC PLAYER",
+            color = White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            "VERSION 2.0",
+            color = MidGray,
+            fontSize = 10.sp,
+            letterSpacing = 2.sp
+        )
+
+        Text(
+            "MUSIC YOUR WAY_",
+            color = White,
+            fontSize = 11.sp,
+            letterSpacing = 3.sp,
+            modifier = Modifier.padding(top = 25.dp)
+        )
+    }
+}
+
+@Composable
+fun SettingsSwitch(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            title,
+            color = White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 1.sp,
+            modifier = Modifier.weight(1f)
+        )
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Black,
+                checkedTrackColor = White,
+                uncheckedThumbColor = White,
+                uncheckedTrackColor = Panel
+            )
+        )
+    }
+}
+
+@Composable
+fun MiniPlayer(
+    track: Track,
+    isPlaying: Boolean,
+    onPlayPause: () -> Unit,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(Panel)
+            .clickable { onClick() }
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color(0xFF000000)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("♫", color = White, fontSize = 24.sp)
+        }
+
+        Spacer(Modifier.width(12.dp))
+
+        Column(Modifier.weight(1f)) {
             Text(
-                text = "YOUR WORLD.",
-                color = LightGray,
-                fontSize = 13.sp,
-                letterSpacing = 3.sp
+                track.title,
+                color = White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                track.artist,
+                color = MidGray,
+                fontSize = 10.sp
             )
         }
 
-        Text(
-            text = "♫",
-            color = White,
-            fontSize = 42.sp,
-            modifier = Modifier.align(Alignment.TopEnd)
-        )
+        TextButton(onClick = onPlayPause) {
+            Text(
+                if (isPlaying) "Ⅱ" else "▶",
+                color = White,
+                fontSize = 22.sp
+            )
+        }
     }
 }
 
@@ -603,16 +955,16 @@ fun TrackRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(
                 if (isSelected) Panel else Color.Transparent
             )
             .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 11.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = number.toString().padStart(2, '0'),
+            number.toString().padStart(2, '0'),
             color = MidGray,
             fontSize = 11.sp,
             modifier = Modifier.width(32.dp)
@@ -621,47 +973,38 @@ fun TrackRow(
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(DarkGray),
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color(0xFF202020)),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "♫",
-                color = LightGray,
-                fontSize = 22.sp
-            )
+            Text("♫", color = White, fontSize = 22.sp)
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp))
 
-        Column(
-            modifier = Modifier.weight(1f)
-        ) {
+        Column(Modifier.weight(1f)) {
             Text(
-                text = track.title,
+                track.title,
                 color = White,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
             Text(
-                text = track.artist,
+                track.artist,
                 color = MidGray,
-                fontSize = 11.sp
+                fontSize = 10.sp
             )
         }
 
         if (isSelected) {
-            Text(
-                text = "♫",
-                color = White,
-                fontSize = 22.sp
-            )
+            Text("♫", color = White, fontSize = 20.sp)
         }
     }
 }
+
 @Composable
 fun FullPlayerScreen(
     track: Track,
@@ -686,37 +1029,32 @@ fun FullPlayerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text(
-                    text = "↓",
-                    color = White,
-                    fontSize = 28.sp
-                )
+                Text("↓", color = White, fontSize = 28.sp)
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
 
             Text(
-                text = "iWay",
+                "iWΛY",
                 color = White,
                 fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Black
             )
 
-            Spacer(modifier = Modifier.weight(1f))
-
-            Spacer(modifier = Modifier.width(48.dp))
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(48.dp))
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(Modifier.weight(1f))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(
+                        listOf(
                             Color(0xFF111111),
                             Color(0xFF555555),
                             Color(0xFF151515)
@@ -725,17 +1063,13 @@ fun FullPlayerScreen(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "♫",
-                color = White,
-                fontSize = 110.sp
-            )
+            Text("♫", color = White, fontSize = 110.sp)
         }
 
-        Spacer(modifier = Modifier.height(38.dp))
+        Spacer(Modifier.height(35.dp))
 
         Text(
-            text = track.title,
+            track.title,
             color = White,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
@@ -743,27 +1077,20 @@ fun FullPlayerScreen(
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(Modifier.height(8.dp))
 
-        Text(
-            text = track.artist,
-            color = MidGray,
-            fontSize = 14.sp
-        )
+        Text(track.artist, color = MidGray, fontSize = 14.sp)
 
-        Spacer(modifier = Modifier.height(30.dp))
+        Spacer(Modifier.height(25.dp))
 
         Slider(
             value = if (duration > 0) {
                 currentPosition.toFloat().coerceIn(
-                    0f,
-                    duration.toFloat()
+                    0f, duration.toFloat()
                 )
-            } else {
-                0f
-            },
+            } else 0f,
             onValueChange = { onSeek(it.toLong()) },
-            valueRange = 0f..(duration.coerceAtLeast(1L).toFloat()),
+            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
             colors = SliderDefaults.colors(
                 thumbColor = White,
                 activeTrackColor = White,
@@ -775,20 +1102,11 @@ fun FullPlayerScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = formatTime(currentPosition),
-                color = MidGray,
-                fontSize = 11.sp
-            )
-
-            Text(
-                text = formatTime(duration),
-                color = MidGray,
-                fontSize = 11.sp
-            )
+            Text(formatTime(currentPosition), color = MidGray, fontSize = 11.sp)
+            Text(formatTime(duration), color = MidGray, fontSize = 11.sp)
         }
 
-        Spacer(modifier = Modifier.height(26.dp))
+        Spacer(Modifier.height(25.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -810,7 +1128,7 @@ fun FullPlayerScreen(
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Text(
-                    text = if (isPlaying) "Ⅱ" else "▶",
+                    if (isPlaying) "Ⅱ" else "▶",
                     fontSize = 30.sp
                 )
             }
@@ -820,21 +1138,23 @@ fun FullPlayerScreen(
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(Modifier.weight(1f))
 
         Text(
-            text = "MUSIC YOUR WAY",
+            "MUSIC YOUR WAY_",
             color = MidGray,
             fontSize = 10.sp,
             letterSpacing = 4.sp
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(Modifier.height(16.dp))
     }
 }
 
 fun formatTime(milliseconds: Long): String {
-    val totalSeconds = (milliseconds / 1000).coerceAtLeast(0L)
+    val totalSeconds =
+        (milliseconds / 1000).coerceAtLeast(0L)
+
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
 
