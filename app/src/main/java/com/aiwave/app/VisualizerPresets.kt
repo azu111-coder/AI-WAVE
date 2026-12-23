@@ -4,15 +4,15 @@ enum class VisualizerMode(
     val title: String,
     val description: String
 ) {
-    OFF("OFF", "Visualizer disabled"),
-    SPECTRUM_BARS("SPECTRUM BARS", "Classic frequency bars with peak hold"),
-    SPECTRUM_RINGS("SPECTRUM RINGS", "Concentric audio-reactive spectrum rings"),
-    AURORA("AURORA", "Soft flowing light curtains driven by music"),
-    LIQUID_WAVE("LIQUID WAVE", "Fluid layered waveforms"),
-    RIBBON_WAVES("RIBBON WAVES", "Interwoven luminous audio ribbons"),
-    CIRCLE_EQ("CIRCLE EQ", "Radial circular equalizer"),
-    DANCER_SPECTRUM("DANCER SPECTRUM", "Mirrored dancing spectrum columns"),
-    MAGMA_FLOW("MAGMA FLOW", "Glowing particles and molten flowing lines");
+    OFF("ВЫКЛ", "Визуализация отключена"),
+    SPECTRUM_BARS("СПЕКТР", "Частотные полосы с фиксацией пиков"),
+    SPECTRUM_RINGS("КОЛЬЦА СПЕКТРА", "Кольца, реагирующие на музыку"),
+    AURORA("АВРОРА", "Световые волны, движущиеся в ритме музыки"),
+    LIQUID_WAVE("ЖИДКАЯ ВОЛНА", "Плавные многослойные волны"),
+    RIBBON_WAVES("СВЕТОВЫЕ ЛЕНТЫ", "Переплетающиеся световые ленты"),
+    CIRCLE_EQ("КРУГОВОЙ ЭКВАЛАЙЗЕР", "Круговой эквалайзер"),
+    DANCER_SPECTRUM("ТАНЦУЮЩИЙ СПЕКТР", "Зеркальные колонки спектра"),
+    MAGMA_FLOW("ПОТОК МАГМЫ", "Светящиеся частицы и текучие линии");
 
     companion object {
         fun fromName(name: String): VisualizerMode =
