@@ -36,6 +36,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Image
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -1136,6 +1140,7 @@ fun TrackRow(
 }
 
 @Composable
+@Composable
 fun FullPlayerScreen(
     track: Track,
     isPlaying: Boolean,
@@ -1148,204 +1153,194 @@ fun FullPlayerScreen(
     onSeek: (Long) -> Unit
 ) {
     val design = LocalPlayerDesign.current
-    val isPureStyle = design.playerStyle == "PURE"
-    val artworkShape = when (design.playerStyle) {
-        "PURE" -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 118.dp, bottomEnd = 118.dp)
-        "NEON" -> RoundedCornerShape(28.dp)
-        "MINIMAL" -> RoundedCornerShape(4.dp)
-        else -> RoundedCornerShape(design.cornerRadius.dp)
-    }
+    val iconTint = design.accent.copy(alpha = design.iconAlpha)
+    val mutedTint = design.accent.copy(alpha = design.iconAlpha * 0.62f)
+    val progress = if (duration > 0L) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(design.background)
-            .padding(24.dp),
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(42.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onBack) {
-                Text("↓", color = design.accent.copy(alpha = design.iconAlpha), fontSize = 28.sp)
+            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("⌄", color = iconTint, fontSize = 30.sp)
             }
-
             Spacer(Modifier.weight(1f))
-
             Text(
-                when (design.playerStyle) {
-                    "PURE" -> "СЕЙЧАС ИГРАЕТ"
-                    "MINIMAL" -> "ПРОИГРЫВАТЕЛЬ"
-                    else -> "iWΛY"
-                },
-                color = design.accent,
+                "iWΛY",
+                color = iconTint,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Normal,
-                fontFamily = PixelFont
+                fontFamily = PixelFont,
+                letterSpacing = 3.sp
             )
-
             Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(48.dp))
+            Text("•••", color = iconTint, fontSize = 22.sp, modifier = Modifier.padding(horizontal = 8.dp))
         }
-
-        Spacer(Modifier.weight(1f))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(artworkShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            (if (isPureStyle) Color(0xFF101A31) else Color(0xFF111111)).copy(alpha = design.artworkAlpha),
-                            (if (isPureStyle) Color(0xFF263B61) else Color(0xFF555555)).copy(alpha = design.artworkAlpha),
-                            (if (isPureStyle) Color(0xFF080D19) else Color(0xFF151515)).copy(alpha = design.artworkAlpha)
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.Center
+                .weight(1f)
+                .clip(RoundedCornerShape((design.cornerRadius + 8f).dp))
+                .background(Color(0xFF050607))
         ) {
-            Text("♫", color = Color.White.copy(alpha = 0.88f), fontSize = 110.sp)
+            Image(
+                painter = painterResource(id = R.drawable.iway_headphones_placeholder),
+                contentDescription = "iWay headphones artwork",
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = design.artworkAlpha },
+                contentScale = ContentScale.Crop
+            )
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.04f),
+                        0.62f to Color.Black.copy(alpha = 0.10f),
+                        1f to Color.Black.copy(alpha = 0.58f)
+                    )
+                )
+            )
+            Text(
+                "MUSIC YOUR WAY_",
+                color = Color.White.copy(alpha = 0.76f),
+                fontSize = 9.sp,
+                letterSpacing = 4.sp,
+                fontFamily = PixelFont,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+            )
         }
 
-        if (design.playerStyle == "PURE" || design.playerStyle == "NEON") {
-            Canvas(Modifier.fillMaxWidth().height(34.dp)) {
-                val arcSize = Size(size.width - 24.dp.toPx(), size.height * 2f)
-                val arcTopLeft = Offset(12.dp.toPx(), 0f)
-                drawArc(
-                    color = design.accent.copy(alpha = 0.18f),
-                    startAngle = 180f,
-                    sweepAngle = 180f,
-                    useCenter = false,
-                    topLeft = arcTopLeft,
-                    size = arcSize,
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 68.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.iway_headphones_placeholder),
+                contentDescription = "Track artwork placeholder",
+                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                Text(
+                    track.title,
+                    color = iconTint,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = PixelFont,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                val progress = if (duration > 0L) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
-                drawArc(
-                    color = design.accent,
-                    startAngle = 180f,
-                    sweepAngle = 180f * progress,
-                    useCenter = false,
-                    topLeft = arcTopLeft,
-                    size = arcSize,
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    track.artist,
+                    color = mutedTint,
+                    fontSize = 12.sp,
+                    fontFamily = PixelFont,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(design.panel.copy(alpha = design.buttonAlpha))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    track.uri.lastPathSegment?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.isNotBlank() } ?: "AUDIO",
+                    color = mutedTint,
+                    fontSize = 9.sp,
+                    letterSpacing = 1.sp
                 )
             }
         }
 
-        Spacer(Modifier.height(35.dp))
-
-        Text(
-            track.title,
-            color = design.accent,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Normal,
-            fontFamily = PixelFont,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(track.artist, color = design.accent.copy(alpha = 0.62f), fontSize = 14.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
-
-        Spacer(Modifier.height(25.dp))
+        Spacer(Modifier.height(7.dp))
 
         Canvas(
-            Modifier.fillMaxWidth().height(18.dp)
+            Modifier.fillMaxWidth().height(20.dp)
                 .pointerInput(duration) {
-                    fun seekAt(x: Float) {
+                    detectTapGestures { point ->
                         if (duration > 0L && size.width > 0) {
-                            val fraction = (x / size.width).coerceIn(0f, 1f)
-                            onSeek((duration * fraction).toLong())
+                            onSeek((duration * (point.x / size.width).coerceIn(0f, 1f)).toLong())
                         }
                     }
-                    detectTapGestures { seekAt(it.x) }
                 }
                 .pointerInput(duration) {
                     detectDragGestures { change, _ ->
                         change.consume()
                         if (duration > 0L && size.width > 0) {
-                            val fraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                            onSeek((duration * fraction).toLong())
+                            onSeek((duration * (change.position.x / size.width).coerceIn(0f, 1f)).toLong())
                         }
                     }
                 }
         ) {
-            val centerY = size.height / 2f
-            val progress = if (duration > 0L) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
-            val lineColor = design.accent.copy(alpha = design.progressAlpha)
+            val y = size.height / 2f
             drawLine(
-                color = design.accent.copy(alpha = design.progressAlpha * 0.22f),
-                start = Offset(0f, centerY),
-                end = Offset(size.width, centerY),
-                strokeWidth = 1.5.dp.toPx(),
+                color = design.accent.copy(alpha = design.progressAlpha * 0.24f),
+                start = Offset(0f, y),
+                end = Offset(size.width, y),
+                strokeWidth = 2.dp.toPx(),
                 cap = StrokeCap.Round
             )
             drawLine(
-                color = lineColor,
-                start = Offset(0f, centerY),
-                end = Offset(size.width * progress, centerY),
-                strokeWidth = 1.8.dp.toPx(),
+                color = design.accent.copy(alpha = design.progressAlpha),
+                start = Offset(0f, y),
+                end = Offset(size.width * progress, y),
+                strokeWidth = 2.dp.toPx(),
                 cap = StrokeCap.Round
             )
-            drawCircle(lineColor, radius = 3.dp.toPx(), center = Offset(size.width * progress, centerY))
+            drawCircle(
+                color = design.accent.copy(alpha = design.progressAlpha),
+                radius = 5.dp.toPx(),
+                center = Offset(size.width * progress, y)
+            )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(formatTime(currentPosition), color = design.accent.copy(alpha = design.iconAlpha * 0.65f), fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
-            Text(formatTime(duration), color = design.accent.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatTime(currentPosition), color = mutedTint, fontSize = 11.sp, fontFamily = PixelFont)
+            Text(formatTime(duration), color = mutedTint, fontSize = 11.sp, fontFamily = PixelFont)
         }
 
-        Spacer(Modifier.height(25.dp))
+        Spacer(Modifier.height(5.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(76.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onPrevious) {
-                Text("◀|", color = design.accent.copy(alpha = design.iconAlpha), fontSize = 25.sp)
+            TextButton(onClick = onPrevious, contentPadding = PaddingValues(8.dp)) {
+                Text("◀|", color = iconTint, fontSize = 27.sp)
             }
-
             Button(
                 onClick = onPlayPause,
-                modifier = Modifier.size((72 * design.controlScale).dp),
+                modifier = Modifier.size((68 * design.controlScale).dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = design.accent,
-                    contentColor = design.background
+                    containerColor = design.accent.copy(alpha = design.buttonAlpha),
+                    contentColor = iconTint
                 ),
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Text(
                     if (isPlaying) "Ⅱ" else "▶",
-                    fontSize = (30 * design.controlScale).sp, color = design.accent.copy(alpha = design.iconAlpha)
+                    color = iconTint,
+                    fontSize = (29 * design.controlScale).sp
                 )
             }
-
-            TextButton(onClick = onNext) {
-                Text("|▶", color = design.accent.copy(alpha = design.iconAlpha), fontSize = 25.sp)
+            TextButton(onClick = onNext, contentPadding = PaddingValues(8.dp)) {
+                Text("|▶", color = iconTint, fontSize = 27.sp)
             }
         }
-
-        Spacer(Modifier.weight(1f))
-
-        Text(
-            "МУЗЫКА ПО-ТВОЕМУ_",
-            color = design.accent.copy(alpha = 0.55f),
-            fontSize = 10.sp,
-            fontFamily = PixelFont,
-            fontWeight = FontWeight.Normal,
-            letterSpacing = 4.sp
-        )
-
-        Spacer(Modifier.height(16.dp))
     }
 }
 
