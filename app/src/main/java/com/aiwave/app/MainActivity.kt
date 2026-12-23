@@ -32,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -604,8 +607,8 @@ fun HomeScreen(
             Button(
                 onClick = onAddTrack,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = design.accent,
-                    contentColor = design.background
+                    containerColor = design.accent.copy(alpha = design.buttonAlpha),
+                    contentColor = design.accent.copy(alpha = design.iconAlpha)
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
@@ -1164,7 +1167,7 @@ fun FullPlayerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text("↓", color = design.accent, fontSize = 28.sp)
+                Text("↓", color = design.accent.copy(alpha = design.iconAlpha), fontSize = 28.sp)
             }
 
             Spacer(Modifier.weight(1f))
@@ -1250,26 +1253,52 @@ fun FullPlayerScreen(
 
         Spacer(Modifier.height(25.dp))
 
-        Slider(
-            value = if (duration > 0) {
-                currentPosition.toFloat().coerceIn(
-                    0f, duration.toFloat()
-                )
-            } else 0f,
-            onValueChange = { onSeek(it.toLong()) },
-            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-            colors = SliderDefaults.colors(
-                thumbColor = design.accent,
-                activeTrackColor = design.accent,
-                inactiveTrackColor = design.panel
+        Canvas(
+            Modifier.fillMaxWidth().height(18.dp)
+                .pointerInput(duration) {
+                    fun seekAt(x: Float) {
+                        if (duration > 0L && size.width > 0) {
+                            val fraction = (x / size.width).coerceIn(0f, 1f)
+                            onSeek((duration * fraction).toLong())
+                        }
+                    }
+                    detectTapGestures { seekAt(it.x) }
+                }
+                .pointerInput(duration) {
+                    detectDragGestures { change, _ ->
+                        change.consume()
+                        if (duration > 0L && size.width > 0) {
+                            val fraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                            onSeek((duration * fraction).toLong())
+                        }
+                    }
+                }
+        ) {
+            val centerY = size.height / 2f
+            val progress = if (duration > 0L) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+            val lineColor = design.accent.copy(alpha = design.progressAlpha)
+            drawLine(
+                color = design.accent.copy(alpha = design.progressAlpha * 0.22f),
+                start = Offset(0f, centerY),
+                end = Offset(size.width, centerY),
+                strokeWidth = 1.5.dp.toPx(),
+                cap = StrokeCap.Round
             )
-        )
+            drawLine(
+                color = lineColor,
+                start = Offset(0f, centerY),
+                end = Offset(size.width * progress, centerY),
+                strokeWidth = 1.8.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawCircle(lineColor, radius = 3.dp.toPx(), center = Offset(size.width * progress, centerY))
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(formatTime(currentPosition), color = design.accent.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
+            Text(formatTime(currentPosition), color = design.accent.copy(alpha = design.iconAlpha * 0.65f), fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
             Text(formatTime(duration), color = design.accent.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
         }
 
@@ -1281,7 +1310,7 @@ fun FullPlayerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onPrevious) {
-                Text("◀|", color = design.accent, fontSize = 25.sp)
+                Text("◀|", color = design.accent.copy(alpha = design.iconAlpha), fontSize = 25.sp)
             }
 
             Button(
@@ -1296,12 +1325,12 @@ fun FullPlayerScreen(
             ) {
                 Text(
                     if (isPlaying) "Ⅱ" else "▶",
-                    fontSize = (30 * design.controlScale).sp
+                    fontSize = (30 * design.controlScale).sp, color = design.accent.copy(alpha = design.iconAlpha)
                 )
             }
 
             TextButton(onClick = onNext) {
-                Text("|▶", color = design.accent, fontSize = 25.sp)
+                Text("|▶", color = design.accent.copy(alpha = design.iconAlpha), fontSize = 25.sp)
             }
         }
 
