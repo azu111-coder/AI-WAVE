@@ -117,6 +117,9 @@ class MainActivity : ComponentActivity() {
 fun iWayApp(incomingUri: Uri?) {
 
     val context = androidx.compose.ui.platform.LocalContext.current
+    // Keep the MediaController connection tied to the application, not to a
+    // transient UI Context wrapper that may be replaced during navigation.
+    val appContext = remember(context) { context.applicationContext }
 
     var playerDesign by remember { mutableStateOf(PlayerDesignSettings.load(context)) }
     fun updatePlayerDesign(next: PlayerDesign) {
@@ -305,52 +308,47 @@ fun iWayApp(incomingUri: Uri?) {
         incomingUri?.let { addTrack(it) }
     }
 
-    DisposableEffect(context) {
-
+    DisposableEffect(appContext) {
         val token = SessionToken(
-            context,
-            ComponentName(context, PlaybackService::class.java)
+            appContext,
+            ComponentName(appContext, PlaybackService::class.java)
         )
-
-        val future = MediaController.Builder(
-            context,
-            token
-        ).buildAsync()
+        val future = MediaController.Builder(appContext, token).buildAsync()
+        var disposed = false
 
         future.addListener(
             {
-                controller = runCatching {
-                    future.get()
-                }.getOrNull()
+                if (!disposed) {
+                    controller = runCatching { future.get() }.getOrNull()
+                }
             },
-            ContextCompat.getMainExecutor(context)
+            ContextCompat.getMainExecutor(appContext)
         )
 
         onDispose {
+            disposed = true
             MediaController.releaseFuture(future)
             controller = null
         }
     }
 
     LaunchedEffect(controller) {
-        controller?.let { player ->
+        val player = controller ?: return@LaunchedEffect
+        runCatching {
             player.shuffleModeEnabled = shuffleEnabled
             player.repeatMode = repeatMode
             player.setPlaybackParameters(PlaybackParameters(playbackSpeed))
         }
-        while (controller != null) {
-            val player = controller
 
-            if (player != null) {
-                isPlaying = player.isPlaying
-                currentPosition =
-                    player.currentPosition.coerceAtLeast(0L)
-                duration = player.duration.coerceAtLeast(0L)
-                val currentSession = AudioSessionBridge.sessionId
-                if (currentSession > 0 && currentSession != audioSessionId) {
-                    audioSessionId = currentSession
-                    equalizerBands = AudioEqualizer.bands()
-                }
+        while (true) {
+            isPlaying = player.isPlaying
+            currentPosition = player.currentPosition.coerceAtLeast(0L)
+            duration = player.duration.coerceAtLeast(0L)
+
+            val currentSession = AudioSessionBridge.sessionId
+            if (currentSession > 0 && currentSession != audioSessionId) {
+                audioSessionId = currentSession
+                equalizerBands = AudioEqualizer.bands()
             }
 
             delay(500)
