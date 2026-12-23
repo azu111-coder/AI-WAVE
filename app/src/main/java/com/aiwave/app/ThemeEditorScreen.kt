@@ -34,30 +34,65 @@ fun ThemeEditorScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("DESIGN STUDIO", color = ink, fontSize = 25.sp, letterSpacing = 2.sp)
-                Text("BUILD YOUR OWN iWAY", color = muted, fontSize = 9.sp, letterSpacing = 2.sp)
+                Text("СТУДИЯ ДИЗАЙНА", color = ink, fontSize = 25.sp, letterSpacing = 2.sp)
+                Text("СОЗДАЙ СВОЙ iWAY", color = muted, fontSize = 9.sp, letterSpacing = 2.sp)
             }
-            TextButton(onClick = onReset) { Text("RESET", color = design.accent) }
+            TextButton(onClick = onReset) { Text("СБРОСИТЬ", color = design.accent) }
         }
 
-        EditorSection("START WITH A STYLE", "Choose a base, then customize every setting", ink, muted) {
+        EditorSection("ГОТОВЫЕ ОФОРМЛЕНИЯ", "Выбери основу и настрой плеер под себя", ink, muted) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onDesignChange(PlayerDesign()) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF000000), contentColor = Color.White)) { Text("iWAY ORIGINAL") }
-                Button(onClick = { onDesignChange(design.copy(backgroundColor = 0xFFF2F3F5, panelColor = 0xFFFFFFFF, accentColor = 0xFF111827, textScale = 1f, controlScale = 1f, visualizerScale = 1f, cornerRadius = 30f, pixelFont = false)) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE7E9ED), contentColor = Color(0xFF111827))) { Text("PURE") }
-                Button(onClick = { onDesignChange(design.copy(backgroundColor = 0xFF080B14, panelColor = 0xFF151B2B, accentColor = 0xFF39F58A, textScale = 1f, controlScale = 1.08f, visualizerScale = 1.15f, cornerRadius = 16f, pixelFont = true)) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF151B2B), contentColor = Color(0xFF39F58A))) { Text("NEON") }
+                Button(onClick = { onDesignChange(PlayerDesign()) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF000000), contentColor = Color.White)) { Text("ОРИГИНАЛ") }
+                Button(onClick = { onDesignChange(design.copy(backgroundColor = 0xFFF2F3F5, panelColor = 0xFFFFFFFF, accentColor = 0xFF111827, textScale = 1f, controlScale = 1f, visualizerScale = 1f, cornerRadius = 30f, pixelFont = false, playerStyle = "PURE")) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE7E9ED), contentColor = Color(0xFF111827))) { Text("ЧИСТЫЙ") }
+                Button(onClick = { onDesignChange(design.copy(backgroundColor = 0xFF080B14, panelColor = 0xFF151B2B, accentColor = 0xFF39F58A, textScale = 1f, controlScale = 1.08f, visualizerScale = 1.15f, cornerRadius = 16f, pixelFont = true, playerStyle = "NEON")) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF151B2B), contentColor = Color(0xFF39F58A))) { Text("НЕОН") }
+            }
+        }
+
+
+        EditorSection("ВИД ГЛАВНОГО ПЛЕЕРА", "Выбери расположение и настроение экрана воспроизведения", ink, muted) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "ORIGINAL" to "Классический — обложка, дорожка и крупные кнопки",
+                    "PURE" to "PURE — светлый экран и дуговой индикатор прогресса",
+                    "NEON" to "Неон — тёмный экран с яркими акцентами",
+                    "MINIMAL" to "Минимализм — компактный и спокойный интерфейс"
+                ).forEach { (style, description) ->
+                    val selected = design.playerStyle == style
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) design.accent.copy(alpha = 0.14f) else design.panel)
+                            .clickable { onDesignChange(design.copy(playerStyle = style)) }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                when (style) {
+                                    "ORIGINAL" -> "КЛАССИЧЕСКИЙ"
+                                    "PURE" -> "PURE"
+                                    "NEON" -> "НЕОН"
+                                    else -> "МИНИМАЛИЗМ"
+                                },
+                                color = ink, fontSize = 11.sp
+                            )
+                            Text(description, color = muted, fontSize = 9.sp)
+                        }
+                        if (selected) Text("✓", color = design.accent, fontSize = 18.sp)
+                    }
+                }
             }
         }
 
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(design.cornerRadius.dp)).background(design.panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("LIVE PREVIEW", color = muted, fontSize = 9.sp, letterSpacing = 2.sp)
+            Text("ПРЕДПРОСМОТР", color = muted, fontSize = 9.sp, letterSpacing = 2.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size((54 * design.controlScale).dp).clip(RoundedCornerShape((design.cornerRadius * 0.7f).dp)).background(design.accent), contentAlignment = Alignment.Center) {
                     Text("▶", color = design.background, fontSize = (20 * design.controlScale).sp)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("YOUR TRACK", color = ink, fontSize = (14 * design.textScale).sp)
-                    Text("AI MUSIC / iWAY", color = muted, fontSize = (9 * design.textScale).sp)
+                    Text("ВАШ ТРЕК", color = ink, fontSize = (14 * design.textScale).sp)
+                    Text("МУЗЫКА / iWAY", color = muted, fontSize = (9 * design.textScale).sp)
                 }
                 Text("•••", color = design.accent, fontSize = 18.sp)
             }
@@ -66,7 +101,7 @@ fun ThemeEditorScreen(
             }
         }
 
-        EditorSection("BACKGROUND", "Choose the base atmosphere", ink, muted) {
+        EditorSection("ФОН", "Выбери основной фон", ink, muted) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 backgrounds.forEach { color ->
                     ColorChoice(color, design.backgroundColor == color) {
@@ -76,49 +111,49 @@ fun ThemeEditorScreen(
             }
         }
 
-        EditorSection("ACCENT COLOR", "One color can define the whole identity", ink, muted) {
+        EditorSection("ЦВЕТ АКЦЕНТА", "Цвет, который задаёт характер интерфейса", ink, muted) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 accents.forEach { color -> ColorChoice(color, design.accentColor == color) { onDesignChange(design.copy(accentColor = color)) } }
             }
         }
 
-        EditorSection("TYPOGRAPHY", "Scale the interface text", ink, muted) {
-            ValueSlider("TEXT SIZE", design.textScale, 0.8f, 1.4f, "${(design.textScale * 100).toInt()}%", ink, design.accent) {
+        EditorSection("ТЕКСТ И ШРИФТЫ", "Настрой размер текста", ink, muted) {
+            ValueSlider("РАЗМЕР ТЕКСТА", design.textScale, 0.8f, 1.4f, "${(design.textScale * 100).toInt()}%", ink, design.accent) {
                 onDesignChange(design.copy(textScale = it))
             }
-            SettingsSwitch("PIXEL TYPOGRAPHY", design.pixelFont, ink, design.accent) {
+            SettingsSwitch("ПИКСЕЛЬНЫЙ ШРИФТ", design.pixelFont, ink, design.accent) {
                 onDesignChange(design.copy(pixelFont = it))
             }
         }
 
-        EditorSection("CONTROLS", "Set the size and shape of your player", ink, muted) {
-            ValueSlider("BUTTON SIZE", design.controlScale, 0.75f, 1.4f, "${(design.controlScale * 100).toInt()}%", ink, design.accent) {
+        EditorSection("ЭЛЕМЕНТЫ УПРАВЛЕНИЯ", "Настрой размер и форму кнопок", ink, muted) {
+            ValueSlider("РАЗМЕР КНОПОК", design.controlScale, 0.75f, 1.4f, "${(design.controlScale * 100).toInt()}%", ink, design.accent) {
                 onDesignChange(design.copy(controlScale = it))
             }
-            ValueSlider("CORNER ROUNDING", design.cornerRadius, 0f, 28f, "${design.cornerRadius.toInt()} dp", ink, design.accent) {
+            ValueSlider("СКРУГЛЕНИЕ УГЛОВ", design.cornerRadius, 0f, 28f, "${design.cornerRadius.toInt()} dp", ink, design.accent) {
                 onDesignChange(design.copy(cornerRadius = it))
             }
         }
 
-        EditorSection("VISUAL ENGINE", "Control the visualizer scale", ink, muted) {
-            ValueSlider("VISUALIZER SIZE", design.visualizerScale, 0.6f, 1.5f, "${(design.visualizerScale * 100).toInt()}%", ink, design.accent) {
+        EditorSection("ВИЗУАЛИЗАТОР", "Настрой размер визуализации", ink, muted) {
+            ValueSlider("РАЗМЕР ВИЗУАЛИЗАТОРА", design.visualizerScale, 0.6f, 1.5f, "${(design.visualizerScale * 100).toInt()}%", ink, design.accent) {
                 onDesignChange(design.copy(visualizerScale = it))
             }
         }
 
-        EditorSection("TRANSPARENCY", "Tune the opacity of each layer", ink, muted) {
-            ValueSlider("PANELS", design.panelAlpha, 0.1f, 1f, "${(design.panelAlpha * 100).toInt()}%", ink, design.accent) {
+        EditorSection("ПРОЗРАЧНОСТЬ", "Настрой прозрачность каждого слоя", ink, muted) {
+            ValueSlider("ПАНЕЛИ", design.panelAlpha, 0.1f, 1f, "${(design.panelAlpha * 100).toInt()}%", ink, design.accent) {
                 onDesignChange(design.copy(panelAlpha = it))
             }
-            ValueSlider("ALBUM ARTWORK", design.artworkAlpha, 0.1f, 1f, "${(design.artworkAlpha * 100).toInt()}%", ink, design.accent) {
+            ValueSlider("ОБЛОЖКА АЛЬБОМА", design.artworkAlpha, 0.1f, 1f, "${(design.artworkAlpha * 100).toInt()}%", ink, design.accent) {
                 onDesignChange(design.copy(artworkAlpha = it))
             }
-            ValueSlider("CONTROLS", design.controlAlpha, 0.1f, 1f, "${(design.controlAlpha * 100).toInt()}%", ink, design.accent) {
+            ValueSlider("ЭЛЕМЕНТЫ УПРАВЛЕНИЯ", design.controlAlpha, 0.1f, 1f, "${(design.controlAlpha * 100).toInt()}%", ink, design.accent) {
                 onDesignChange(design.copy(controlAlpha = it))
             }
         }
 
-        Text("CUSTOM IMAGE BACKGROUNDS, FREE LAYOUT AND SHAREABLE THEMES ARE NEXT IN THE BUILD ROADMAP.", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
+        Text("ФОТОФОНЫ, СВОБОДНОЕ РАСПОЛОЖЕНИЕ ЭЛЕМЕНТОВ И ОБМЕН ТЕМАМИ — В СЛЕДУЮЩИХ ОБНОВЛЕНИЯХ.", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(20.dp))
     }
 }
