@@ -46,16 +46,24 @@ fun Audio3DScene(
 
 private class HeadphoneGLView(context: Context) : GLSurfaceView(context) {
     private val scene = HeadphoneRenderer()
+    @Volatile private var currentSessionId = 0
     init {
         setEGLContextClientVersion(2)
         setRenderer(scene)
         renderMode = RENDERMODE_CONTINUOUSLY
         setZOrderOnTop(false)
     }
-    fun setAudioSession(id: Int) { queueEvent { scene.attachAudio(id) } }
+    fun setAudioSession(id: Int) {
+        if (id <= 0 || id == currentSessionId) return
+        currentSessionId = id
+        queueEvent { scene.attachAudio(id) }
+    }
     fun setPlayback(playing: Boolean) { scene.playing = playing }
-    override fun onPause() { scene.releaseAudio(); super.onPause() }
-    override fun onResume() { super.onResume() }
+    override fun onPause() { queueEvent { scene.releaseAudio() }; super.onPause() }
+    override fun onResume() {
+        super.onResume()
+        if (currentSessionId > 0) queueEvent { scene.attachAudio(currentSessionId) }
+    }
 }
 
 private class HeadphoneRenderer : GLSurfaceView.Renderer {
@@ -63,6 +71,7 @@ private class HeadphoneRenderer : GLSurfaceView.Renderer {
     @Volatile private var bass = 0f
     @Volatile private var treble = 0f
     private var visualizer: Visualizer? = null
+    private var visualizerSessionId = 0
     private var program = 0
     private var mvp = FloatArray(16)
     private var view = FloatArray(16)
@@ -151,7 +160,7 @@ private class HeadphoneRenderer : GLSurfaceView.Renderer {
     }
 
     fun attachAudio(sessionId: Int) {
-        if (sessionId <= 0 || visualizer?.enabled == true) return
+        if (sessionId <= 0 || (sessionId == visualizerSessionId && visualizer?.enabled == true)) return
         releaseAudio()
         try {
             visualizer = Visualizer(sessionId).apply {
@@ -176,12 +185,14 @@ private class HeadphoneRenderer : GLSurfaceView.Renderer {
                 }, Visualizer.getMaxCaptureRate() / 2, true, true)
                 enabled = true
             }
-        } catch (_: Exception) { visualizer = null }
+            visualizerSessionId = sessionId
+        } catch (_: Exception) { visualizer = null; visualizerSessionId = 0 }
     }
 
     fun releaseAudio() {
         try { visualizer?.enabled = false; visualizer?.release() } catch (_: Exception) {}
         visualizer = null
+        visualizerSessionId = 0
     }
 
     private fun createProgram(vertex: String, fragment: String): Int {
