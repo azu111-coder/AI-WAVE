@@ -498,12 +498,12 @@ fun MainNavigation(
             contentColor = Color(playerDesign.accentColor)
         ) {
             val tabs = listOf(
-                AppTab.HOME to "HOME",
-                AppTab.SEARCH to "SEARCH",
-                AppTab.LIBRARY to "LIBRARY",
-                AppTab.PRESETS to "PRESETS",
-                AppTab.VISUAL to "VISUAL",
-                AppTab.SETTINGS to "SETTINGS"
+                AppTab.HOME to "ГЛАВНАЯ",
+                AppTab.SEARCH to "ПОИСК",
+                AppTab.LIBRARY to "МЕДИАТЕКА",
+                AppTab.PRESETS to "ЭКВАЛАЙЗЕР",
+                AppTab.VISUAL to "ВИЗУАЛ",
+                AppTab.SETTINGS to "НАСТРОЙКИ"
             )
 
             tabs.forEach { (tab, label) ->
@@ -592,7 +592,7 @@ fun HomeScreen(
                     letterSpacing = 1.sp
                 )
                 Text(
-                    "MUSIC YOUR WAY_",
+                    "МУЗЫКА ПО-ТВОЕМУ_",
                     color = MidGray,
                     fontSize = 9.sp,
                     letterSpacing = 3.sp
@@ -609,7 +609,7 @@ fun HomeScreen(
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("+ ADD", fontWeight = FontWeight.Black)
+                Text("+ ДОБАВИТЬ", fontWeight = FontWeight.Black)
             }
         }
 
@@ -635,14 +635,14 @@ fun HomeScreen(
                 modifier = Modifier.align(Alignment.BottomStart)
             ) {
                 Text(
-                    "YOUR SOUND.",
+                    "ТВОЙ ЗВУК.",
                     color = White,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 2.sp
                 )
                 Text(
-                    "YOUR WORLD.",
+                    "ТВОЙ МИР.",
                     color = White,
                     fontSize = 12.sp,
                     letterSpacing = 3.sp
@@ -660,8 +660,8 @@ fun HomeScreen(
         Spacer(Modifier.height(25.dp))
 
         ScreenTitle(
-            "RECENT MUSIC",
-            "YOUR PERSONAL COLLECTION"
+            "НЕДАВНЯЯ МУЗЫКА",
+            "ТВОЯ МУЗЫКАЛЬНАЯ КОЛЛЕКЦИЯ"
         )
 
         Spacer(Modifier.height(12.dp))
@@ -677,7 +677,7 @@ fun HomeScreen(
                     Text("♫", color = White, fontSize = 50.sp)
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "YOUR LIBRARY IS EMPTY",
+                        "ТВОЯ МЕДИАТЕКА ПОКА ПУСТА",
                         color = White,
                         fontSize = 12.sp,
                         letterSpacing = 1.sp
@@ -690,7 +690,7 @@ fun HomeScreen(
                             contentColor = Black
                         )
                     ) {
-                        Text("ADD FIRST TRACK")
+                        Text("ДОБАВИТЬ ПЕРВЫЙ ТРЕК")
                     }
                 }
             }
@@ -728,7 +728,7 @@ fun SearchScreen(
     ) {
         Spacer(Modifier.height(25.dp))
 
-        ScreenTitle("SEARCH", "FIND YOUR MUSIC")
+        ScreenTitle("ПОИСК", "НАЙДИ СВОЮ МУЗЫКУ")
 
         Spacer(Modifier.height(25.dp))
 
@@ -749,7 +749,7 @@ fun SearchScreen(
                 Box {
                     if (query.isEmpty()) {
                         Text(
-                            "SEARCH TRACKS...",
+                            "ПОИСК ТРЕКОВ...",
                             color = MidGray,
                             fontSize = 13.sp
                         )
@@ -797,7 +797,7 @@ fun LibraryScreen(
             .padding(20.dp)
     ) {
         Spacer(Modifier.height(25.dp))
-        ScreenTitle("LIBRARY", "LOCAL + iWAY CLOUD")
+        ScreenTitle("МЕДИАТЕКА", "ТЕЛЕФОН + ОБЛАКО iWAY")
         Spacer(Modifier.height(12.dp))
         Text("${tracks.size} LOCAL TRACKS", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
         LazyColumn(modifier = Modifier.weight(1f)) {
@@ -808,11 +808,11 @@ fun LibraryScreen(
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("iWAY CLOUD", color = White, fontSize = 17.sp, fontWeight = FontWeight.Black)
-                        Text("SUPABASE / MUSIC", color = MidGray, fontSize = 9.sp, letterSpacing = 2.sp)
+                        Text("ОБЛАКО iWAY", color = White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                        Text("ОБЛАЧНАЯ МУЗЫКА", color = MidGray, fontSize = 9.sp, letterSpacing = 2.sp)
                     }
                     TextButton(onClick = onRefreshRemote, enabled = !remoteLoading) {
-                        Text(if (remoteLoading) "LOADING…" else "↻ REFRESH", color = White)
+                        Text(if (remoteLoading) "ЗАГРУЗКА…" else "↻ ОБНОВИТЬ", color = White)
                     }
                 }
                 if (remoteError != null) {
@@ -830,7 +830,7 @@ fun LibraryScreen(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = White, contentColor = Black),
             shape = RoundedCornerShape(8.dp)
-        ) { Text("+ ADD LOCAL MUSIC") }
+        ) { Text("+ ДОБАВИТЬ МУЗЫКУ") }
     }
 }
 @Composable
@@ -845,9 +845,9 @@ fun PresetsScreen(
     val presets = listOf("NORMAL", "BASS BOOST", "ROCK", "POP", "JAZZ", "CLASSICAL", "ELECTRONIC", "VOCAL", "TREBLE BOOST")
     Column(Modifier.fillMaxSize().background(LocalPlayerDesign.current.background).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
-        ScreenTitle("PRESETS", "REAL-TIME EQUALIZER")
+        ScreenTitle("ЭКВАЛАЙЗЕР", "REAL-TIME EQUALIZER")
         Spacer(Modifier.height(18.dp))
-        Text("SOUND PROFILES", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
+        Text("ЗВУКОВЫЕ ПРОФИЛИ", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
         Spacer(Modifier.height(10.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             itemsIndexed(presets) { _, preset ->
@@ -865,9 +865,9 @@ fun PresetsScreen(
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("MANUAL EQUALIZER", color = White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("РУЧНОЙ ЭКВАЛАЙЗЕР", color = White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             Spacer(Modifier.weight(1f))
-            Text(if (bands.isEmpty()) "WAITING FOR PLAYER" else "${bands.size} BANDS", color = MidGray, fontSize = 8.sp)
+            Text(if (bands.isEmpty()) "ОЖИДАНИЕ ПЛЕЕРА" else "${bands.size} BANDS", color = MidGray, fontSize = 8.sp)
         }
         Spacer(Modifier.height(6.dp))
         if (bands.isEmpty()) {
@@ -908,46 +908,46 @@ fun SettingsScreen() {
     ) {
         Spacer(Modifier.height(25.dp))
 
-        ScreenTitle("SETTINGS", "PERSONALIZE YOUR iWAY")
+        ScreenTitle("НАСТРОЙКИ", "НАСТРОЙ СВОЙ iWAY")
 
         Spacer(Modifier.height(25.dp))
 
         Text(
-            "APPEARANCE",
+            "ВНЕШНИЙ ВИД",
             color = MidGray,
             fontSize = 10.sp,
             letterSpacing = 2.sp
         )
 
-        SettingsSwitch("PIXEL STYLE", pixelStyle) {
+        SettingsSwitch("ПИКСЕЛЬНЫЙ СТИЛЬ", pixelStyle) {
             pixelStyle = it
         }
 
         Divider(color = BorderGray)
 
         Text(
-            "PLAYBACK",
+            "ВОСПРОИЗВЕДЕНИЕ",
             color = MidGray,
             fontSize = 10.sp,
             letterSpacing = 2.sp,
             modifier = Modifier.padding(top = 20.dp)
         )
 
-        SettingsSwitch("GAPLESS PLAYBACK", gapless) {
+        SettingsSwitch("ВОСПРОИЗВЕДЕНИЕ БЕЗ ПАУЗ", gapless) {
             gapless = it
         }
 
         Divider(color = BorderGray)
 
         Text(
-            "NOTIFICATIONS",
+            "УВЕДОМЛЕНИЯ",
             color = MidGray,
             fontSize = 10.sp,
             letterSpacing = 2.sp,
             modifier = Modifier.padding(top = 20.dp)
         )
 
-        SettingsSwitch("PLAYER NOTIFICATIONS", notifications) {
+        SettingsSwitch("УВЕДОМЛЕНИЯ ПЛЕЕРА", notifications) {
             notifications = it
         }
 
@@ -970,7 +970,7 @@ fun SettingsScreen() {
         )
 
         Text(
-            "MUSIC YOUR WAY_",
+            "МУЗЫКА ПО-ТВОЕМУ_",
             color = White,
             fontSize = 11.sp,
             letterSpacing = 3.sp,
@@ -1145,10 +1145,13 @@ fun FullPlayerScreen(
     onSeek: (Long) -> Unit
 ) {
     val design = LocalPlayerDesign.current
-    val isPureStyle = design.backgroundColor == 0xFFF2F3F5L
-    val artworkShape = if (isPureStyle) {
-        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 118.dp, bottomEnd = 118.dp)
-    } else RoundedCornerShape(12.dp)
+    val isPureStyle = design.playerStyle == "PURE"
+    val artworkShape = when (design.playerStyle) {
+        "PURE" -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 118.dp, bottomEnd = 118.dp)
+        "NEON" -> RoundedCornerShape(28.dp)
+        "MINIMAL" -> RoundedCornerShape(4.dp)
+        else -> RoundedCornerShape(design.cornerRadius.dp)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1167,7 +1170,11 @@ fun FullPlayerScreen(
             Spacer(Modifier.weight(1f))
 
             Text(
-                "iWΛY",
+                when (design.playerStyle) {
+                    "PURE" -> "СЕЙЧАС ИГРАЕТ"
+                    "MINIMAL" -> "ПРОИГРЫВАТЕЛЬ"
+                    else -> "iWΛY"
+                },
                 color = design.accent,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Normal,
@@ -1199,7 +1206,7 @@ fun FullPlayerScreen(
             Text("♫", color = Color.White.copy(alpha = 0.88f), fontSize = 110.sp)
         }
 
-        if (isPureStyle) {
+        if (design.playerStyle == "PURE" || design.playerStyle == "NEON") {
             Canvas(Modifier.fillMaxWidth().height(34.dp)) {
                 val arcSize = Size(size.width - 24.dp.toPx(), size.height * 2f)
                 val arcTopLeft = Offset(12.dp.toPx(), 0f)
@@ -1301,7 +1308,7 @@ fun FullPlayerScreen(
         Spacer(Modifier.weight(1f))
 
         Text(
-            "MUSIC YOUR WAY_",
+            "МУЗЫКА ПО-ТВОЕМУ_",
             color = design.accent.copy(alpha = 0.55f),
             fontSize = 10.sp,
             fontFamily = PixelFont,
