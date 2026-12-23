@@ -242,6 +242,11 @@ fun iWayApp(incomingUri: Uri?) {
         }
     }
 
+    // Load the cloud library automatically when iWay opens.
+    LaunchedEffect(Unit) {
+        refreshRemoteTracks()
+    }
+
     var selectedVisualMode by remember {
         mutableStateOf(VisualizerSettings.loadMode(context))
     }
