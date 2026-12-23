@@ -382,7 +382,9 @@ fun iWayApp(incomingUri: Uri?) {
                         onPlayPause = { togglePlayback() },
                         onNext = { playNext() },
                         onPrevious = { playPrevious() },
-                        onSeek = { controller?.seekTo(it) }
+                        onSeek = { controller?.seekTo(it) },
+                        selectedTab = selectedTab,
+                        onNavigate = { tab -> selectedTab = tab; showFullPlayer = false }
                     )
                 }
 
@@ -1157,7 +1159,9 @@ fun FullPlayerScreen(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
-    onSeek: (Long) -> Unit
+    onSeek: (Long) -> Unit,
+    selectedTab: AppTab,
+    onNavigate: (AppTab) -> Unit
 ) {
     val design = LocalPlayerDesign.current
     val context = LocalContext.current
@@ -1374,6 +1378,42 @@ fun FullPlayerScreen(
             }
             TextButton(onClick = onNext, contentPadding = PaddingValues(8.dp)) {
                 Text("|▶", color = iconTint, fontSize = 27.sp)
+            }
+        }
+
+        Spacer(Modifier.height(5.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(design.accent.copy(alpha = 0.22f)))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(62.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(
+                Triple(AppTab.HOME, "HOME", Icons.Filled.Home),
+                Triple(AppTab.SEARCH, "SEARCH", Icons.Filled.Search),
+                Triple(AppTab.LIBRARY, "LIBRARY", Icons.Filled.LibraryMusic),
+                Triple(AppTab.PRESETS, "PRESETS", Icons.Filled.Tune),
+                Triple(AppTab.SETTINGS, "SETTINGS", Icons.Filled.Settings)
+            ).forEach { (tab, label, icon) ->
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight().clickable { onNavigate(tab) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = design.accent.copy(alpha = if (selectedTab == tab) design.iconAlpha else design.iconAlpha * 0.55f),
+                        modifier = Modifier.size(21.dp)
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        label,
+                        color = design.accent.copy(alpha = if (selectedTab == tab) design.iconAlpha else design.iconAlpha * 0.55f),
+                        fontSize = 8.sp,
+                        letterSpacing = 1.sp
+                    )
+                }
             }
         }
     }
