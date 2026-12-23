@@ -38,7 +38,13 @@ enum class VisualizerMode(
     MATRIX(
         "MATRIX",
         "Digital matrix effect"
-    );
+    ),
+
+    TUNNEL_3D("3D TUNNEL", "Infinite perspective tunnel with reactive light geometry"),
+    LIQUID_3D("LIQUID 3D", "Volumetric audio-reactive wave surface"),
+    GALAXY_3D("PARTICLE UNIVERSE", "Deep spiral galaxy with thousands of particles"),
+    DIGITAL_WORLD("DIGITAL WORLD", "Three-dimensional reactive wireframe landscape"),
+    ORBITAL_3D("ORBITAL 3D", "Rotating luminous three-dimensional rings");
 
     companion object {
         fun fromName(name: String): VisualizerMode {
