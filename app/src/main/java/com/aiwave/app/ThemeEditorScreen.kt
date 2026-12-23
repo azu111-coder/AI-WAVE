@@ -106,6 +106,18 @@ fun ThemeEditorScreen(
             }
         }
 
+        EditorSection("TRANSPARENCY", "Tune the opacity of each layer", ink, muted) {
+            ValueSlider("PANELS", design.panelAlpha, 0.1f, 1f, "${(design.panelAlpha * 100).toInt()}%", ink, design.accent) {
+                onDesignChange(design.copy(panelAlpha = it))
+            }
+            ValueSlider("ALBUM ARTWORK", design.artworkAlpha, 0.1f, 1f, "${(design.artworkAlpha * 100).toInt()}%", ink, design.accent) {
+                onDesignChange(design.copy(artworkAlpha = it))
+            }
+            ValueSlider("CONTROLS", design.controlAlpha, 0.1f, 1f, "${(design.controlAlpha * 100).toInt()}%", ink, design.accent) {
+                onDesignChange(design.copy(controlAlpha = it))
+            }
+        }
+
         Text("CUSTOM IMAGE BACKGROUNDS, FREE LAYOUT AND SHAREABLE THEMES ARE NEXT IN THE BUILD ROADMAP.", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(20.dp))
     }
