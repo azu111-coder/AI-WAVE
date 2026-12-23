@@ -7,6 +7,12 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
+object AudioSessionBridge {
+    @Volatile var sessionId: Int = 0
+}
+
+data class EqualizerBand(val frequency: String, val level: Int)
+
 object AudioEqualizer {
 
     private var equalizer: Equalizer? = null
@@ -100,6 +106,32 @@ object AudioEqualizer {
         }
     }
 
+    fun bandRange(): IntRange {
+        val range = equalizer?.bandLevelRange ?: return -1200..1200
+        return range[0].toInt()..range[1].toInt()
+    }
+
+    fun bands(): List<EqualizerBand> {
+        val eq = equalizer ?: return emptyList()
+        return try {
+            (0 until eq.numberOfBands.toInt()).map { index ->
+                val hz = eq.getCenterFreq(index.toShort()) / 1000
+                val label = if (hz >= 1000) "${hz / 1000f} kHz" else "$hz Hz"
+                EqualizerBand(label, eq.getBandLevel(index.toShort()).toInt())
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun setBandLevel(index: Int, level: Int): Boolean {
+        val eq = equalizer ?: return false
+        return try {
+            if (index !in 0 until eq.numberOfBands.toInt()) return false
+            val range = eq.bandLevelRange
+            eq.setBandLevel(index.toShort(), level.coerceIn(range[0].toInt(), range[1].toInt()).toShort())
+            true
+        } catch (_: Exception) { false }
+    }
+
     fun setEnabled(enabled: Boolean) {
         try {
             equalizer?.enabled = enabled
@@ -127,6 +159,7 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
 
         val player = ExoPlayer.Builder(this).build()
+        AudioSessionBridge.sessionId = player.audioSessionId
 
         try {
             val sessionId = player.audioSessionId
@@ -154,6 +187,7 @@ class PlaybackService : MediaSessionService() {
         mediaSession?.let { session ->
 
             AudioEqualizer.release()
+            AudioSessionBridge.sessionId = 0
 
             session.player.release()
             session.release()
