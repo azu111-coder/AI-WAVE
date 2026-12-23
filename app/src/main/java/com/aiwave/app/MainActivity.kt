@@ -614,7 +614,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(155.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(artworkShape)
                 .background(
                     Brush.linearGradient(
                         listOf(
@@ -1140,6 +1140,10 @@ fun FullPlayerScreen(
     onSeek: (Long) -> Unit
 ) {
     val design = LocalPlayerDesign.current
+    val isPureStyle = design.backgroundColor == 0xFFF2F3F5L
+    val artworkShape = if (isPureStyle) {
+        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 118.dp, bottomEnd = 118.dp)
+    } else RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1152,14 +1156,14 @@ fun FullPlayerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text("↓", color = White, fontSize = 28.sp)
+                Text("↓", color = design.accent, fontSize = 28.sp)
             }
 
             Spacer(Modifier.weight(1f))
 
             Text(
                 "iWΛY",
-                color = White,
+                color = design.accent,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Normal,
                 fontFamily = PixelFont
@@ -1179,22 +1183,22 @@ fun FullPlayerScreen(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            Color(0xFF111111),
-                            Color(0xFF555555),
-                            Color(0xFF151515)
+                            if (isPureStyle) Color(0xFF101A31) else Color(0xFF111111),
+                            if (isPureStyle) Color(0xFF263B61) else Color(0xFF555555),
+                            if (isPureStyle) Color(0xFF080D19) else Color(0xFF151515)
                         )
                     )
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Text("♫", color = White, fontSize = 110.sp)
+            Text("♫", color = Color.White.copy(alpha = 0.88f), fontSize = 110.sp)
         }
 
         Spacer(Modifier.height(35.dp))
 
         Text(
             track.title,
-            color = White,
+            color = design.accent,
             fontSize = 22.sp,
             fontWeight = FontWeight.Normal,
             fontFamily = PixelFont,
@@ -1204,7 +1208,7 @@ fun FullPlayerScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        Text(track.artist, color = MidGray, fontSize = 14.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
+        Text(track.artist, color = design.accent.copy(alpha = 0.62f), fontSize = 14.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
 
         Spacer(Modifier.height(25.dp))
 
@@ -1217,9 +1221,9 @@ fun FullPlayerScreen(
             onValueChange = { onSeek(it.toLong()) },
             valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
             colors = SliderDefaults.colors(
-                thumbColor = White,
-                activeTrackColor = White,
-                inactiveTrackColor = Panel
+                thumbColor = design.accent,
+                activeTrackColor = design.accent,
+                inactiveTrackColor = design.panel
             )
         )
 
@@ -1227,8 +1231,8 @@ fun FullPlayerScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(formatTime(currentPosition), color = MidGray, fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
-            Text(formatTime(duration), color = MidGray, fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
+            Text(formatTime(currentPosition), color = design.accent.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
+            Text(formatTime(duration), color = design.accent.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
         }
 
         Spacer(Modifier.height(25.dp))
@@ -1239,7 +1243,7 @@ fun FullPlayerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onPrevious) {
-                Text("◀|", color = White, fontSize = 25.sp)
+                Text("◀|", color = design.accent, fontSize = 25.sp)
             }
 
             Button(
@@ -1259,7 +1263,7 @@ fun FullPlayerScreen(
             }
 
             TextButton(onClick = onNext) {
-                Text("|▶", color = White, fontSize = 25.sp)
+                Text("|▶", color = design.accent, fontSize = 25.sp)
             }
         }
 
@@ -1267,7 +1271,7 @@ fun FullPlayerScreen(
 
         Text(
             "MUSIC YOUR WAY_",
-            color = MidGray,
+            color = design.accent.copy(alpha = 0.55f),
             fontSize = 10.sp,
             fontFamily = PixelFont,
             fontWeight = FontWeight.Normal,
