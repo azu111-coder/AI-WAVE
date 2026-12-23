@@ -1,6 +1,7 @@
 package com.aiwave.app.visualizer
 
 import androidx.media3.common.C
+import com.aiwave.app.AudioSessionBridge
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import java.nio.ByteBuffer
@@ -47,7 +48,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
                     spectrum[bin * 2] = (real[bin] * 2.0).toInt().coerceIn(-127, 127).toByte()
                     spectrum[bin * 2 + 1] = (imaginary[bin] * 2.0).toInt().coerceIn(-127, 127).toByte()
                 }
-                AudioCaptureManager.publish(waveform, spectrum)
+                AudioCaptureManager.publish(AudioSessionBridge.sessionId, waveform, spectrum)
             }
         }
         val output = replaceOutputBuffer(size)
