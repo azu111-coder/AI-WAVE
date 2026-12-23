@@ -1179,13 +1179,13 @@ fun FullPlayerScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(artworkShape)
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            if (isPureStyle) Color(0xFF101A31) else Color(0xFF111111),
-                            if (isPureStyle) Color(0xFF263B61) else Color(0xFF555555),
-                            if (isPureStyle) Color(0xFF080D19) else Color(0xFF151515)
+                            (if (isPureStyle) Color(0xFF101A31) else Color(0xFF111111)).copy(alpha = design.artworkAlpha),
+                            (if (isPureStyle) Color(0xFF263B61) else Color(0xFF555555)).copy(alpha = design.artworkAlpha),
+                            (if (isPureStyle) Color(0xFF080D19) else Color(0xFF151515)).copy(alpha = design.artworkAlpha)
                         )
                     )
                 ),
