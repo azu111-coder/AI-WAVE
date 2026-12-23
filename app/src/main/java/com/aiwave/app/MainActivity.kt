@@ -360,6 +360,10 @@ fun MainNavigation(
     selectedTab: AppTab,
     onTabSelected: (AppTab) -> Unit,
     tracks: List<Track>,
+    remoteTracks: List<Track>,
+    remoteLoading: Boolean,
+    remoteError: String?,
+    onRefreshRemote: () -> Unit,
     selectedTrack: Track?,
     isPlaying: Boolean,
     selectedVisualMode: VisualizerMode,
@@ -387,7 +391,8 @@ fun MainNavigation(
                 )
 
                 AppTab.LIBRARY -> LibraryScreen(
-                    tracks, selectedTrack, onPlayTrack, onAddTrack
+                    tracks, remoteTracks, remoteLoading, remoteError,
+                    onRefreshRemote, selectedTrack, onPlayTrack, onAddTrack
                 )
 
                 AppTab.PRESETS -> PresetsScreen()
