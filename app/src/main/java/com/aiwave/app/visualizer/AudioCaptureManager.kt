@@ -54,7 +54,7 @@ object AudioCaptureManager {
         }
     }
 
-    private fun publish(sessionId: Int, waveform: ByteArray?, fft: ByteArray?) {
+    internal fun publish(sessionId: Int, waveform: ByteArray?, fft: ByteArray?) {
         listeners.entries.toList().forEach { (id, listener) ->
             if (listenerSessions[id] == sessionId) {
                 try {
