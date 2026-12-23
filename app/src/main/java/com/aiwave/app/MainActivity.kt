@@ -1,6 +1,9 @@
 
 package com.aiwave.app
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -39,6 +42,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -63,6 +68,8 @@ import com.aiwave.app.visualizer.VisualizerPresets
 import com.aiwave.app.visualizer.VisualizerScreen
 import com.aiwave.app.visualizer.VisualizerSettings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 private val Black = Color(0xFF000000)
@@ -1153,6 +1160,25 @@ fun FullPlayerScreen(
     onSeek: (Long) -> Unit
 ) {
     val design = LocalPlayerDesign.current
+    val context = LocalContext.current
+    var embeddedArtwork by remember(track.uri) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(track.uri) {
+        embeddedArtwork = withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, track.uri)
+                val bytes = retriever.embeddedPicture
+                if (bytes != null) {
+                    val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                } else null
+            } catch (_: Exception) {
+                null
+            } finally {
+                try { retriever.release() } catch (_: Exception) { }
+            }
+        }
+    }
     val iconTint = design.accent.copy(alpha = design.iconAlpha)
     val mutedTint = design.accent.copy(alpha = design.iconAlpha * 0.62f)
     val progress = if (duration > 0L) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
@@ -1222,12 +1248,21 @@ fun FullPlayerScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 68.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.iway_headphones_placeholder),
-                contentDescription = "Track artwork placeholder",
-                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(8.dp)),
-                contentScale = ContentScale.Crop
-            )
+            if (embeddedArtwork != null) {
+                Image(
+                    bitmap = embeddedArtwork!!.asImageBitmap(),
+                    contentDescription = "Album artwork",
+                    modifier = Modifier.size(58.dp).clip(RoundedCornerShape(8.dp)).graphicsLayer { alpha = design.artworkAlpha },
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = R.drawable.iway_headphones_placeholder),
+                    contentDescription = "Track artwork placeholder",
+                    modifier = Modifier.size(58.dp).clip(RoundedCornerShape(8.dp)).graphicsLayer { alpha = design.artworkAlpha },
+                    contentScale = ContentScale.Crop
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 Text(
