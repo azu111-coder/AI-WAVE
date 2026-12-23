@@ -799,7 +799,7 @@ fun LibraryScreen(
         Spacer(Modifier.height(25.dp))
         ScreenTitle("МЕДИАТЕКА", "ТЕЛЕФОН + ОБЛАКО iWAY")
         Spacer(Modifier.height(12.dp))
-        Text("${tracks.size} LOCAL TRACKS", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
+        Text("Треков на телефоне: ${tracks.size}", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
         LazyColumn(modifier = Modifier.weight(1f)) {
             itemsIndexed(tracks) { index, track ->
                 TrackRow(track, index + 1, selectedTrack?.uri == track.uri) { onPlayTrack(track) }
@@ -845,7 +845,7 @@ fun PresetsScreen(
     val presets = listOf("NORMAL", "BASS BOOST", "ROCK", "POP", "JAZZ", "CLASSICAL", "ELECTRONIC", "VOCAL", "TREBLE BOOST")
     Column(Modifier.fillMaxSize().background(LocalPlayerDesign.current.background).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
-        ScreenTitle("ЭКВАЛАЙЗЕР", "REAL-TIME EQUALIZER")
+        ScreenTitle("ЭКВАЛАЙЗЕР", "ЭКВАЛАЙЗЕР В РЕАЛЬНОМ ВРЕМЕНИ")
         Spacer(Modifier.height(18.dp))
         Text("ЗВУКОВЫЕ ПРОФИЛИ", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
         Spacer(Modifier.height(10.dp))
@@ -857,7 +857,7 @@ fun PresetsScreen(
                         .clickable { onPresetSelected(preset) }.padding(horizontal = 15.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(preset, color = if (selectedPreset == preset) Black else White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(when (preset) { "NORMAL" -> "ОБЫЧНЫЙ"; "BASS BOOST" -> "УСИЛЕНИЕ БАСА"; "ROCK" -> "РОК"; "POP" -> "ПОП"; "JAZZ" -> "ДЖАЗ"; "CLASSICAL" -> "КЛАССИКА"; "ELECTRONIC" -> "ЭЛЕКТРОНИКА"; "VOCAL" -> "ВОКАЛ"; "TREBLE BOOST" -> "УСИЛЕНИЕ ВЕРХОВ"; else -> preset }, color = if (selectedPreset == preset) Black else White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Spacer(Modifier.weight(1f))
                     if (selectedPreset == preset) Text("✓", color = Black, fontSize = 16.sp)
                 }
@@ -867,7 +867,7 @@ fun PresetsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("РУЧНОЙ ЭКВАЛАЙЗЕР", color = White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             Spacer(Modifier.weight(1f))
-            Text(if (bands.isEmpty()) "ОЖИДАНИЕ ПЛЕЕРА" else "${bands.size} BANDS", color = MidGray, fontSize = 8.sp)
+            Text(if (bands.isEmpty()) "ОЖИДАНИЕ ПЛЕЕРА" else "Полос: ${bands.size}", color = MidGray, fontSize = 8.sp)
         }
         Spacer(Modifier.height(6.dp))
         if (bands.isEmpty()) {
