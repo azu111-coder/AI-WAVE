@@ -3,7 +3,13 @@ package com.aiwave.app
 import android.media.audiofx.Equalizer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import android.content.Context
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.aiwave.app.visualizer.PcmAudioProcessor
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
@@ -109,9 +115,22 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
 
-        // Keep Media3's proven default AudioSink. The experimental PCM tap is
-        // isolated until it is validated independently; it must never block playback.
-        val player = ExoPlayer.Builder(this).build()
+        // Tap decoded PCM inside Media3's audio output chain. This analyzes
+        // the music being played by iWay and does not require microphone access.
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean
+            ): AudioSink {
+                return DefaultAudioSink.Builder(context)
+                    .setAudioProcessors(arrayOf<AudioProcessor>(PcmAudioProcessor()))
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .build()
+            }
+        }
+        val player = ExoPlayer.Builder(this, renderersFactory).build()
         AudioSessionBridge.sessionId = player.audioSessionId
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
