@@ -956,14 +956,14 @@ fun SettingsScreen() {
         Spacer(Modifier.height(25.dp))
 
         Text(
-            "iWAY MUSIC PLAYER",
+            "МУЗЫКАЛЬНЫЙ ПЛЕЕР iWAY",
             color = White,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
 
         Text(
-            "VERSION 2.0",
+            "ВЕРСИЯ 3.0",
             color = MidGray,
             fontSize = 10.sp,
             letterSpacing = 2.sp
