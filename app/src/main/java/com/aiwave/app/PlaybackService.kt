@@ -2,6 +2,7 @@
 package com.aiwave.app
 
 import android.media.audiofx.Equalizer
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -160,6 +161,12 @@ class PlaybackService : MediaSessionService() {
 
         val player = ExoPlayer.Builder(this).build()
         AudioSessionBridge.sessionId = player.audioSessionId
+        player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                AudioSessionBridge.sessionId = audioSessionId
+                if (audioSessionId > 0) AudioEqualizer.attach(audioSessionId)
+            }
+        })
 
         try {
             val sessionId = player.audioSessionId
