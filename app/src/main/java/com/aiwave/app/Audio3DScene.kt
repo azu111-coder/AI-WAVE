@@ -1,0 +1,272 @@
+package com.aiwave.app
+
+import android.content.Context
+import android.graphics.SurfaceTexture
+import android.media.audiofx.Visualizer
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.nio.ShortBuffer
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Lightweight real-time OpenGL ES 2.0 headphone scene.
+ * Geometry is rendered as lit 3D meshes; FFT energy drives scale, light and particles.
+ */
+@Composable
+fun Audio3DScene(
+    modifier: Modifier = Modifier,
+    audioSessionId: Int,
+    isPlaying: Boolean
+) {
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            HeadphoneGLView(context).apply {
+                setAudioSession(audioSessionId)
+                setPlayback(isPlaying)
+            }
+        },
+        update = { view ->
+            view.setAudioSession(audioSessionId)
+            view.setPlayback(isPlaying)
+        }
+    )
+}
+
+private class HeadphoneGLView(context: Context) : GLSurfaceView(context) {
+    private val scene = HeadphoneRenderer()
+    init {
+        setEGLContextClientVersion(2)
+        setRenderer(scene)
+        renderMode = RENDERMODE_CONTINUOUSLY
+        setZOrderOnTop(false)
+    }
+    fun setAudioSession(id: Int) { queueEvent { scene.attachAudio(id) } }
+    fun setPlayback(playing: Boolean) { scene.playing = playing }
+    override fun onPause() { scene.releaseAudio(); super.onPause() }
+    override fun onResume() { super.onResume() }
+}
+
+private class HeadphoneRenderer : GLSurfaceView.Renderer {
+    @Volatile var playing = false
+    @Volatile private var bass = 0f
+    @Volatile private var treble = 0f
+    private var visualizer: Visualizer? = null
+    private var program = 0
+    private var mvp = FloatArray(16)
+    private var view = FloatArray(16)
+    private var projection = FloatArray(16)
+    private var angle = 0f
+    private lateinit var band: Mesh
+    private lateinit var cup: Mesh
+    private lateinit var innerCup: Mesh
+    private lateinit var halo: Mesh
+    private lateinit var particles: FloatBuffer
+    private var particleCount = 100
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        GLES20.glClearColor(0.008f, 0.014f, 0.018f, 1f)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        program = createProgram(VERTEX, FRAGMENT)
+        band = tubeMesh()
+        cup = sphereMesh(0.43f, 0.62f, 0.25f, 28, 22)
+        innerCup = sphereMesh(0.31f, 0.48f, 0.20f, 28, 22)
+        halo = ringMesh()
+        val p = FloatArray(particleCount * 3)
+        for (i in 0 until particleCount) {
+            val a = i * 2.39996f
+            val radius = 1.15f + (i % 9) * 0.13f
+            p[i * 3] = cos(a) * radius
+            p[i * 3 + 1] = sin(a) * radius * 1.25f
+            p[i * 3 + 2] = -0.5f - (i % 7) * 0.22f
+        }
+        particles = floatBuffer(p)
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        GLES20.glViewport(0, 0, width, height)
+        Matrix.perspectiveM(projection, 0, 42f, width.toFloat() / height.coerceAtLeast(1), 0.1f, 20f)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        angle += if (playing) 0.0025f + treble * 0.001f else 0.0007f
+        Matrix.setLookAtM(view, 0, 0f, 0f, 5.3f, 0f, 0f, 0f, 0f, 1f, 0f)
+        GLES20.glUseProgram(program)
+        val energy = (bass * 0.65f + treble * 0.35f).coerceIn(0f, 1f)
+        drawMesh(halo, 0f, 0f, -0.9f, 1.45f + energy * 0.12f, angle * 0.35f, 0.10f, 0.48f, 0.34f, 0.48f + energy * 0.25f)
+        drawMesh(band, 0f, 0.10f, 0f, 1f + energy * 0.025f, sin(angle) * 3f, 0.52f, 0.66f, 0.72f, 1f)
+        drawMesh(cup, -0.77f, -0.10f, 0.10f, 1f + bass * 0.10f, -8f + sin(angle) * 2f, 0.18f, 0.28f, 0.31f, 1f)
+        drawMesh(cup, 0.77f, -0.10f, -0.02f, 1f + bass * 0.10f, 8f + sin(angle) * 2f, 0.20f, 0.32f, 0.35f, 1f)
+        drawMesh(innerCup, -0.77f, -0.10f, 0.31f, 1f, -8f, 0.035f, 0.10f, 0.09f, 1f)
+        drawMesh(innerCup, 0.77f, -0.10f, 0.19f, 1f, 8f, 0.035f, 0.10f, 0.09f, 1f)
+        drawParticles(energy)
+    }
+
+    private fun drawMesh(mesh: Mesh, x: Float, y: Float, z: Float, scale: Float, rotation: Float, r: Float, g: Float, b: Float, glow: Float) {
+        val model = FloatArray(16)
+        Matrix.setIdentityM(model, 0)
+        Matrix.translateM(model, 0, x, y, z)
+        Matrix.rotateM(model, 0, rotation, 0f, 1f, 0f)
+        Matrix.scaleM(model, 0, scale, scale, scale)
+        val mv = FloatArray(16)
+        Matrix.multiplyMM(mv, 0, view, 0, model, 0)
+        Matrix.multiplyMM(mvp, 0, projection, 0, mv, 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uMVP"), 1, false, mvp, 0)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uColor"), r, g, b, 1f)
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(program, "uLight"), -0.45f + sin(angle) * 0.25f, 0.75f, 1f)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uGlow"), glow)
+        mesh.draw(program)
+    }
+
+    private fun drawParticles(energy: Float) {
+        val model = FloatArray(16)
+        Matrix.setIdentityM(model, 0)
+        Matrix.rotateM(model, 0, angle * 12f, 0f, 0f, 1f)
+        val mv = FloatArray(16)
+        Matrix.multiplyMM(mv, 0, view, 0, model, 0)
+        Matrix.multiplyMM(mvp, 0, projection, 0, mv, 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uMVP"), 1, false, mvp, 0)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uColor"), 0.10f, 0.95f, 0.48f, 0.72f)
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(program, "uLight"), 0f, 0f, 1f)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uGlow"), 0.8f + energy)
+        val pos = GLES20.glGetAttribLocation(program, "aPosition")
+        GLES20.glEnableVertexAttribArray(pos)
+        GLES20.glVertexAttribPointer(pos, 3, GLES20.GL_FLOAT, false, 0, particles)
+        GLES20.glDrawArrays(GLES20.GL_POINTS, 0, particleCount)
+        GLES20.glDisableVertexAttribArray(pos)
+    }
+
+    fun attachAudio(sessionId: Int) {
+        if (sessionId <= 0 || visualizer?.enabled == true) return
+        releaseAudio()
+        try {
+            visualizer = Visualizer(sessionId).apply {
+                captureSize = Visualizer.getCaptureSizeRange()[1].coerceAtMost(1024)
+                setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
+                    override fun onWaveFormDataCapture(v: Visualizer?, waveform: ByteArray?, rate: Int) {
+                        if (waveform != null && waveform.isNotEmpty()) {
+                            var sum = 0f
+                            for (sample in waveform) { val n = (sample.toInt() + 128) / 255f; sum += n * n }
+                            bass = (kotlin.math.sqrt(sum / waveform.size) * 2.8f).coerceIn(0f, 1f)
+                        }
+                    }
+                    override fun onFftDataCapture(v: Visualizer?, fft: ByteArray?, rate: Int) {
+                        if (fft != null && fft.size > 16) {
+                            var low = 0f; var high = 0f
+                            for (i in 2..12 step 2) low += kotlin.math.abs(fft[i].toInt()).toFloat()
+                            for (i in 24 until minOf(fft.size, 100) step 2) high += kotlin.math.abs(fft[i].toInt()).toFloat()
+                            bass = (low / 700f).coerceIn(0f, 1f)
+                            treble = (high / 1800f).coerceIn(0f, 1f)
+                        }
+                    }
+                }, Visualizer.getMaxCaptureRate() / 2, true, true)
+                enabled = true
+            }
+        } catch (_: Exception) { visualizer = null }
+    }
+
+    fun releaseAudio() {
+        try { visualizer?.enabled = false; visualizer?.release() } catch (_: Exception) {}
+        visualizer = null
+    }
+
+    private fun createProgram(vertex: String, fragment: String): Int {
+        fun shader(type: Int, source: String): Int {
+            val id = GLES20.glCreateShader(type)
+            GLES20.glShaderSource(id, source); GLES20.glCompileShader(id)
+            return id
+        }
+        val vs = shader(GLES20.GL_VERTEX_SHADER, vertex)
+        val fs = shader(GLES20.GL_FRAGMENT_SHADER, fragment)
+        return GLES20.glCreateProgram().also {
+            GLES20.glAttachShader(it, vs); GLES20.glAttachShader(it, fs); GLES20.glLinkProgram(it)
+        }
+    }
+
+    private fun sphereMesh(rx: Float, ry: Float, rz: Float, rings: Int, sectors: Int): Mesh {
+        val v = ArrayList<Float>(); val idx = ArrayList<Short>()
+        for (r in 0..rings) {
+            val phi = PI * r / rings
+            for (s in 0..sectors) {
+                val theta = 2.0 * PI * s / sectors
+                v.add((rx * sin(phi) * cos(theta)).toFloat())
+                v.add((ry * cos(phi)).toFloat())
+                v.add((rz * sin(phi) * sin(theta)).toFloat())
+            }
+        }
+        for (r in 0 until rings) for (s in 0 until sectors) {
+            val a = (r * (sectors + 1) + s).toShort(); val b = (a + sectors + 1).toShort()
+            idx.add(a); idx.add(b); idx.add((a + 1).toShort()); idx.add((a + 1).toShort()); idx.add(b); idx.add((b + 1).toShort())
+        }
+        return Mesh(v.toFloatArray(), idx.toShortArray())
+    }
+
+    private fun tubeMesh(): Mesh {
+        val v = ArrayList<Float>(); val idx = ArrayList<Short>()
+        val steps = 48; val sides = 10
+        for (i in 0..steps) {
+            val t = PI * i / steps
+            val x = (-0.77 + 1.54 * i / steps).toFloat()
+            val y = (0.25 + 0.92 * sin(t)).toFloat()
+            for (j in 0..sides) {
+                val a = 2.0 * PI * j / sides
+                v.add((x + 0.105 * cos(a)).toFloat())
+                v.add((y + 0.105 * sin(a) * sin(t)).toFloat())
+                v.add((0.105 * sin(a) * cos(t)).toFloat())
+            }
+        }
+        for (i in 0 until steps) for (j in 0 until sides) {
+            val a = (i * (sides + 1) + j).toShort(); val b = (a + sides + 1).toShort()
+            idx.add(a); idx.add((a + 1).toShort()); idx.add(b); idx.add((a + 1).toShort()); idx.add((b + 1).toShort()); idx.add(b)
+        }
+        return Mesh(v.toFloatArray(), idx.toShortArray())
+    }
+
+    private fun ringMesh(): Mesh {
+        val v = ArrayList<Float>(); val idx = ArrayList<Short>()
+        val n = 100
+        for (i in 0..n) {
+            val a = 2.0 * PI * i / n
+            v.add((1.45 * cos(a)).toFloat()); v.add((1.45 * sin(a)).toFloat()); v.add(-0.2f)
+        }
+        for (i in 0 until n) { idx.add(i.toShort()); idx.add((i + 1).toShort()) }
+        return Mesh(v.toFloatArray(), idx.toShortArray(), GLES20.GL_LINES)
+    }
+
+    companion object {
+        private const val VERTEX = "attribute vec4 aPosition; uniform mat4 uMVP; uniform vec4 uColor; uniform vec3 uLight; uniform float uGlow; varying vec4 vColor; void main(){ vec3 n=normalize(aPosition.xyz); float d=max(dot(n,normalize(uLight)),0.0); float rim=pow(1.0-max(dot(n,vec3(0.0,0.0,1.0)),0.0),2.0); float light=0.28+d*0.62+rim*0.35+uGlow*0.16; vColor=vec4(uColor.rgb*light,uColor.a); gl_Position=uMVP*aPosition; gl_PointSize=2.0+uGlow*2.5; }"
+        private const val FRAGMENT = "precision mediump float; varying vec4 vColor; void main(){ gl_FragColor=vColor; }"
+    }
+}
+
+private class Mesh(vertices: FloatArray, indices: ShortArray, private val mode: Int = GLES20.GL_TRIANGLES) {
+    private val vertexBuffer: FloatBuffer = floatBuffer(vertices)
+    private val indexBuffer: ShortBuffer = ByteBuffer.allocateDirect(indices.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer().apply { put(indices); position(0) }
+    private val count = indices.size
+    fun draw(program: Int) {
+        val position = GLES20.glGetAttribLocation(program, "aPosition")
+        GLES20.glEnableVertexAttribArray(position)
+        GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 0, vertexBuffer)
+        if (mode == GLES20.GL_LINES) GLES20.glDrawElements(mode, count, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
+        else GLES20.glDrawElements(mode, count, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
+        GLES20.glDisableVertexAttribArray(position)
+        vertexBuffer.position(0); indexBuffer.position(0)
+    }
+}
+
+private fun floatBuffer(values: FloatArray): FloatBuffer =
+    ByteBuffer.allocateDirect(values.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(values); position(0) }
