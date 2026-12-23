@@ -95,6 +95,10 @@ fun iWayApp(incomingUri: Uri?) {
     var currentPosition by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
+    var audioSessionId by remember { mutableIntStateOf(0) }
+    var selectedPreset by remember { mutableStateOf("NORMAL") }
+    var equalizerBands by remember { mutableStateOf(AudioEqualizer.bands()) }
+    val equalizerRange = AudioEqualizer.bandRange()
     val remoteTracks = remember { mutableStateListOf<Track>() }
     var remoteLoading by remember { mutableStateOf(false) }
     var remoteError by remember { mutableStateOf<String?>(null) }
@@ -214,6 +218,11 @@ fun iWayApp(incomingUri: Uri?) {
                 currentPosition =
                     player.currentPosition.coerceAtLeast(0L)
                 duration = player.duration.coerceAtLeast(0L)
+                val currentSession = AudioSessionBridge.sessionId
+                if (currentSession > 0 && currentSession != audioSessionId) {
+                    audioSessionId = currentSession
+                    equalizerBands = AudioEqualizer.bands()
+                }
             }
 
             delay(500)
@@ -245,6 +254,17 @@ fun iWayApp(incomingUri: Uri?) {
                 Toast.LENGTH_SHORT
             ).show()
         }
+    }
+
+    fun applyEqualizerPreset(name: String) {
+        selectedPreset = name
+        AudioEqualizer.applyPreset(name)
+        equalizerBands = AudioEqualizer.bands()
+    }
+
+    fun updateEqualizerBand(index: Int, level: Int) {
+        AudioEqualizer.setBandLevel(index, level)
+        equalizerBands = AudioEqualizer.bands()
     }
 
     fun togglePlayback() {
@@ -309,6 +329,7 @@ fun iWayApp(incomingUri: Uri?) {
                         onModeSelected = { changeVisualMode(it) },
                         trackTitle = selectedTrack!!.title,
                         isPlaying = isPlaying,
+                        sessionId = audioSessionId,
                         onPlayPause = { togglePlayback() },
                         onExit = { showShowMode = false }
                     )
@@ -331,6 +352,13 @@ fun iWayApp(incomingUri: Uri?) {
                 else -> {
                     MainNavigation(
                         selectedTab = selectedTab,
+                        sessionId = audioSessionId,
+                        selectedPreset = selectedPreset,
+                        equalizerBands = equalizerBands,
+                        equalizerMin = equalizerRange.first,
+                        equalizerMax = equalizerRange.last,
+                        onPresetSelected = { applyEqualizerPreset(it) },
+                        onEqualizerBandChanged = { index, level -> updateEqualizerBand(index, level) },
                         onTabSelected = { selectedTab = it },
                         tracks = tracks,
                         remoteTracks = remoteTracks,
@@ -362,6 +390,13 @@ fun iWayApp(incomingUri: Uri?) {
 @Composable
 fun MainNavigation(
     selectedTab: AppTab,
+    sessionId: Int,
+    selectedPreset: String,
+    equalizerBands: List<EqualizerBand>,
+    equalizerMin: Int,
+    equalizerMax: Int,
+    onPresetSelected: (String) -> Unit,
+    onEqualizerBandChanged: (Int, Int) -> Unit,
     onTabSelected: (AppTab) -> Unit,
     tracks: List<Track>,
     remoteTracks: List<Track>,
@@ -399,12 +434,20 @@ fun MainNavigation(
                     onRefreshRemote, selectedTrack, onPlayTrack, onAddTrack
                 )
 
-                AppTab.PRESETS -> PresetsScreen()
+                AppTab.PRESETS -> PresetsScreen(
+                    selectedPreset = selectedPreset,
+                    bands = equalizerBands,
+                    minimum = equalizerMin,
+                    maximum = equalizerMax,
+                    onPresetSelected = onPresetSelected,
+                    onBandChanged = onEqualizerBandChanged
+                )
 
                 AppTab.VISUAL -> VisualizerScreen(
     selectedMode = selectedVisualMode,
     onModeSelected = onVisualModeSelected,
-    onOpenShowMode = onOpenShowMode
+    onOpenShowMode = onOpenShowMode,
+    sessionId = sessionId
 )
 
                 AppTab.SETTINGS -> SettingsScreen()
@@ -762,80 +805,63 @@ fun LibraryScreen(
     }
 }
 @Composable
-fun PresetsScreen() {
-    var selectedPreset by remember { mutableStateOf("NORMAL") }
-
-    val presets = listOf(
-        "NORMAL",
-        "BASS BOOST",
-        "ROCK",
-        "POP",
-        "JAZZ",
-        "CLASSICAL",
-        "ELECTRONIC",
-        "VOCAL",
-        "TREBLE BOOST"
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Black)
-            .padding(20.dp)
-    ) {
-        Spacer(Modifier.height(25.dp))
-
-        ScreenTitle("PRESETS", "SHAPE YOUR SOUND")
-
-        Spacer(Modifier.height(25.dp))
-
-        Text(
-            "EQUALIZER",
-            color = White,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp
-        )
-
-        Spacer(Modifier.height(15.dp))
-
-        presets.forEach { preset ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 5.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        if (selectedPreset == preset) White else Panel
-                    )
-                    .clickable { selectedPreset = preset }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = preset,
-                    color = if (selectedPreset == preset) Black else White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-
-                Spacer(Modifier.weight(1f))
-
-                if (selectedPreset == preset) {
-                    Text("✓", color = Black, fontSize = 18.sp)
+fun PresetsScreen(
+    selectedPreset: String,
+    bands: List<EqualizerBand>,
+    minimum: Int,
+    maximum: Int,
+    onPresetSelected: (String) -> Unit,
+    onBandChanged: (Int, Int) -> Unit
+) {
+    val presets = listOf("NORMAL", "BASS BOOST", "ROCK", "POP", "JAZZ", "CLASSICAL", "ELECTRONIC", "VOCAL", "TREBLE BOOST")
+    Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(24.dp))
+        ScreenTitle("PRESETS", "REAL-TIME EQUALIZER")
+        Spacer(Modifier.height(18.dp))
+        Text("SOUND PROFILES", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            itemsIndexed(presets) { _, preset ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(if (selectedPreset == preset) White else Panel)
+                        .clickable { onPresetSelected(preset) }.padding(horizontal = 15.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(preset, color = if (selectedPreset == preset) Black else White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Spacer(Modifier.weight(1f))
+                    if (selectedPreset == preset) Text("✓", color = Black, fontSize = 16.sp)
                 }
             }
         }
-
-        Spacer(Modifier.height(15.dp))
-
-        Text(
-            "Выбор пресета пока сохраняется только на экране. " +
-                "Подключение настоящего эквалайзера сделаем следующим этапом.",
-            color = MidGray,
-            fontSize = 11.sp
-        )
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("MANUAL EQUALIZER", color = White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Spacer(Modifier.weight(1f))
+            Text(if (bands.isEmpty()) "WAITING FOR PLAYER" else "${bands.size} BANDS", color = MidGray, fontSize = 8.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        if (bands.isEmpty()) {
+            Text("Запусти трек — эквалайзер подключится к аудиосессии плеера.", color = MidGray, fontSize = 10.sp)
+        } else {
+            Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                bands.forEachIndexed { index, band ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                        Text("%+.0f".format(band.level / 100f), color = Green, fontSize = 8.sp)
+                        Slider(
+                            value = band.level.toFloat(),
+                            onValueChange = { onBandChanged(index, it.toInt()) },
+                            valueRange = minimum.toFloat()..maximum.toFloat(),
+                            modifier = Modifier.weight(1f).width(34.dp),
+                            colors = SliderDefaults.colors(thumbColor = Green, activeTrackColor = Green, inactiveTrackColor = BorderGray)
+                        )
+                        Text(band.frequency, color = MidGray, fontSize = 7.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Изменения применяются непосредственно к воспроизводимому звуку.", color = MidGray, fontSize = 9.sp)
     }
 }
 
