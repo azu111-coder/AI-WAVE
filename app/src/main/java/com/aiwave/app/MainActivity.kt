@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -151,9 +153,9 @@ fun iWayApp(incomingUri: Uri?) {
     var showShowMode by remember { mutableStateOf(false) }
     var currentPosition by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
-    var selectedTab by remember { mutableStateOf(AppTab.HOME) }
+    var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var audioSessionId by remember { mutableIntStateOf(0) }
-    var selectedPreset by remember { mutableStateOf("NORMAL") }
+    var selectedPreset by remember { mutableStateOf(context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE).getString("eq_preset", "NORMAL") ?: "NORMAL") }
     val scope = rememberCoroutineScope()
     val playerPrefs = remember { context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE) }
     var shuffleEnabled by remember { mutableStateOf(playerPrefs.getBoolean("shuffle", false)) }
@@ -332,6 +334,13 @@ fun iWayApp(incomingUri: Uri?) {
         }
     }
 
+    LaunchedEffect(audioSessionId, controller) {
+        if (audioSessionId > 0) {
+            AudioEqualizer.applyPreset(selectedPreset)
+            equalizerBands = AudioEqualizer.bands()
+        }
+    }
+
     LaunchedEffect(controller) {
         val player = controller ?: return@LaunchedEffect
         runCatching {
@@ -384,6 +393,7 @@ fun iWayApp(incomingUri: Uri?) {
 
     fun applyEqualizerPreset(name: String) {
         selectedPreset = name
+        playerPrefs.edit().putString("eq_preset", name).apply()
         AudioEqualizer.applyPreset(name)
         equalizerBands = AudioEqualizer.bands()
     }
@@ -572,12 +582,14 @@ fun MainNavigation(
     onPlayPause: () -> Unit,
     onOpenPlayer: () -> Unit
 ) {
+    val tabStateHolder = rememberSaveableStateHolder()
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(playerDesign.background)
     ) {
         Box(modifier = Modifier.weight(1f)) {
+            tabStateHolder.SaveableStateProvider(selectedTab.name) {
             when (selectedTab) {
                 AppTab.HOME -> HomeScreen(
                     tracks, selectedTrack, isPlaying,
@@ -611,6 +623,7 @@ fun MainNavigation(
 )
 
                 AppTab.SETTINGS -> ThemeEditorScreen(playerDesign, onPlayerDesignChange, onResetPlayerDesign)
+            }
             }
         }
 
@@ -848,7 +861,7 @@ fun SearchScreen(
     selectedTrack: Track?,
     onPlayTrack: (Track) -> Unit
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
 
     Column(
         modifier = Modifier
