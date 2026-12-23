@@ -718,7 +718,7 @@ fun SearchScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Black)
+            .background(LocalPlayerDesign.current.background)
             .padding(20.dp)
     ) {
         Spacer(Modifier.height(25.dp))
@@ -733,7 +733,7 @@ fun SearchScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .background(Panel)
+                .background(LocalPlayerDesign.current.panel)
                 .padding(16.dp),
             singleLine = true,
             textStyle = TextStyle(
@@ -788,7 +788,7 @@ fun LibraryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Black)
+            .background(LocalPlayerDesign.current.background)
             .padding(20.dp)
     ) {
         Spacer(Modifier.height(25.dp))
@@ -838,7 +838,7 @@ fun PresetsScreen(
     onBandChanged: (Int, Int) -> Unit
 ) {
     val presets = listOf("NORMAL", "BASS BOOST", "ROCK", "POP", "JAZZ", "CLASSICAL", "ELECTRONIC", "VOCAL", "TREBLE BOOST")
-    Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().background(LocalPlayerDesign.current.background).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
         ScreenTitle("PRESETS", "REAL-TIME EQUALIZER")
         Spacer(Modifier.height(18.dp))
@@ -898,7 +898,7 @@ fun SettingsScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Black)
+            .background(LocalPlayerDesign.current.background)
             .padding(20.dp)
     ) {
         Spacer(Modifier.height(25.dp))
