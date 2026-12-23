@@ -524,10 +524,10 @@ fun MainNavigation(
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = White,
-                        selectedTextColor = White,
-                        unselectedIconColor = MidGray,
-                        unselectedTextColor = MidGray,
+                        selectedIconColor = Color(playerDesign.accentColor),
+                        selectedTextColor = Color(playerDesign.accentColor),
+                        unselectedIconColor = Color(playerDesign.accentColor).copy(alpha = 0.55f),
+                        unselectedTextColor = Color(playerDesign.accentColor).copy(alpha = 0.55f),
                         indicatorColor = Panel
                     )
                 )
@@ -1142,7 +1142,7 @@ fun FullPlayerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Black)
+            .background(design.background)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -1246,14 +1246,14 @@ fun FullPlayerScreen(
                 modifier = Modifier.size((72 * design.controlScale).dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = White,
-                    contentColor = Black
+                    containerColor = design.accent,
+                    contentColor = design.background
                 ),
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Text(
                     if (isPlaying) "Ⅱ" else "▶",
-                    fontSize = 30.sp
+                    fontSize = (30 * design.controlScale).sp
                 )
             }
 
