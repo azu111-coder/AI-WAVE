@@ -83,7 +83,7 @@ fun AudioVisualizer(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { viewContext ->
-                ThreeDVisualizerView(viewContext).also {
+                AuroraVisualizerView(viewContext).also {
                     glViewRef.set(it)
                     it.setScene(mode)
                 }
