@@ -1,14 +1,9 @@
-
 package com.aiwave.app
 
 import android.media.audiofx.Equalizer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
-import com.aiwave.app.visualizer.PcmAudioProcessor
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
@@ -28,15 +23,11 @@ object AudioEqualizer {
 
     fun attach(sessionId: Int) {
         if (sessionId <= 0) return
-        // Do not tear down and recreate the audio effect when the same
-        // session reports its ID again. UI navigation never owns this effect.
         if (sessionId == attachedSessionId && equalizer != null) return
 
         release()
         try {
-            equalizer = Equalizer(0, sessionId).apply {
-                enabled = true
-            }
+            equalizer = Equalizer(0, sessionId).apply { enabled = true }
             attachedSessionId = sessionId
             isAvailable = true
         } catch (_: Exception) {
@@ -48,73 +39,28 @@ object AudioEqualizer {
 
     fun applyPreset(name: String): Boolean {
         val eq = equalizer ?: return false
-
         return try {
             val range = eq.bandLevelRange
             val minimum = range[0].toInt()
             val maximum = range[1].toInt()
-
             for (i in 0 until eq.numberOfBands.toInt()) {
-
-                val frequency =
-                    eq.getCenterFreq(i.toShort()) / 1000f
-
+                val frequency = eq.getCenterFreq(i.toShort()) / 1000f
                 val gain = when (name) {
-
-                    "BASS BOOST" ->
-                        if (frequency < 250) 6f
-                        else if (frequency < 500) 3f
-                        else 0f
-
-                    "ROCK" ->
-                        if (frequency < 200) 4f
-                        else if (frequency > 4000) 4f
-                        else 0f
-
-                    "POP" ->
-                        if (frequency < 150 || frequency > 5000) 3f
-                        else 0f
-
-                    "JAZZ" ->
-                        if (frequency < 150 || frequency > 6000) 2f
-                        else 0f
-
-                    "CLASSICAL" ->
-                        if (frequency < 100) 2f
-                        else if (frequency > 8000) 2f
-                        else 0f
-
-                    "ELECTRONIC" ->
-                        if (frequency < 250 || frequency > 5000) 5f
-                        else if (frequency in 500f..2000f) -2f
-                        else 0f
-
-                    "VOCAL" ->
-                        if (frequency in 500f..3000f) 4f
-                        else 0f
-
-                    "TREBLE BOOST" ->
-                        if (frequency > 3000) 6f
-                        else 0f
-
+                    "BASS BOOST" -> if (frequency < 250) 6f else if (frequency < 500) 3f else 0f
+                    "ROCK" -> if (frequency < 200 || frequency > 4000) 4f else 0f
+                    "POP" -> if (frequency < 150 || frequency > 5000) 3f else 0f
+                    "JAZZ" -> if (frequency < 150 || frequency > 6000) 2f else 0f
+                    "CLASSICAL" -> if (frequency < 100 || frequency > 8000) 2f else 0f
+                    "ELECTRONIC" -> if (frequency < 250 || frequency > 5000) 5f else if (frequency in 500f..2000f) -2f else 0f
+                    "VOCAL" -> if (frequency in 500f..3000f) 4f else 0f
+                    "TREBLE BOOST" -> if (frequency > 3000) 6f else 0f
                     else -> 0f
                 }
-
-                val level = (gain * 100)
-                    .toInt()
-                    .coerceIn(minimum, maximum)
-
-                eq.setBandLevel(
-                    i.toShort(),
-                    level.toShort()
-                )
+                val level = (gain * 100).toInt().coerceIn(minimum, maximum)
+                eq.setBandLevel(i.toShort(), level.toShort())
             }
-
             true
-
-        } catch (_: Exception) {
-            false
-        }
+        } catch (_: Exception) { false }
     }
 
     fun bandRange(): IntRange {
@@ -144,18 +90,11 @@ object AudioEqualizer {
     }
 
     fun setEnabled(enabled: Boolean) {
-        try {
-            equalizer?.enabled = enabled
-        } catch (_: Exception) {
-        }
+        try { equalizer?.enabled = enabled } catch (_: Exception) { }
     }
 
     fun release() {
-        try {
-            equalizer?.release()
-        } catch (_: Exception) {
-        }
-
+        try { equalizer?.release() } catch (_: Exception) { }
         equalizer = null
         attachedSessionId = 0
         isAvailable = false
@@ -167,24 +106,12 @@ class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
 
-    private class IWayRenderersFactory(context: android.content.Context) : DefaultRenderersFactory(context) {
-        override fun buildAudioSink(
-            context: android.content.Context,
-            enableFloatOutput: Boolean,
-            enableAudioTrackPlaybackParams: Boolean
-        ): AudioSink {
-            return DefaultAudioSink.Builder(context)
-                .setEnableFloatOutput(enableFloatOutput)
-                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf(PcmAudioProcessor()))
-                .build()
-        }
-    }
-
     override fun onCreate() {
         super.onCreate()
 
-        val player = ExoPlayer.Builder(this, IWayRenderersFactory(this)).build()
+        // Keep Media3's proven default AudioSink. The experimental PCM tap is
+        // isolated until it is validated independently; it must never block playback.
+        val player = ExoPlayer.Builder(this).build()
         AudioSessionBridge.sessionId = player.audioSessionId
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -195,38 +122,24 @@ class PlaybackService : MediaSessionService() {
 
         try {
             val sessionId = player.audioSessionId
-
-            if (sessionId != 0 && sessionId != -1) {
-                AudioEqualizer.attach(sessionId)
-            }
-
+            if (sessionId != 0 && sessionId != -1) AudioEqualizer.attach(sessionId)
         } catch (_: Exception) {
             // Playback continues without equalizer.
         }
 
-        mediaSession = MediaSession.Builder(this, player)
-            .build()
+        mediaSession = MediaSession.Builder(this, player).build()
     }
 
-    override fun onGetSession(
-        controllerInfo: MediaSession.ControllerInfo
-    ): MediaSession? {
-        return mediaSession
-    }
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onDestroy() {
-
         mediaSession?.let { session ->
-
             AudioEqualizer.release()
             AudioSessionBridge.sessionId = 0
-
             session.player.release()
             session.release()
         }
-
         mediaSession = null
-
         super.onDestroy()
     }
 }
