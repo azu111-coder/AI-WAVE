@@ -15,7 +15,8 @@ data class PlayerDesign(
     val panelAlpha: Float = 0.88f,
     val artworkAlpha: Float = 1f,
     val controlAlpha: Float = 1f,
-    val pixelFont: Boolean = true
+    val pixelFont: Boolean = true,
+    val playerStyle: String = "ORIGINAL"
 ) {
     val background: Color get() = Color(backgroundColor)
     val panel: Color get() = Color(panelColor).copy(alpha = panelAlpha)
@@ -40,7 +41,8 @@ object PlayerDesignSettings {
             panelAlpha = p.getFloat("panel_alpha", 0.88f).coerceIn(0.1f, 1f),
             artworkAlpha = p.getFloat("artwork_alpha", 1f).coerceIn(0.1f, 1f),
             controlAlpha = p.getFloat("control_alpha", 1f).coerceIn(0.1f, 1f),
-            pixelFont = p.getBoolean("pixel_font", true)
+            pixelFont = p.getBoolean("pixel_font", true),
+            playerStyle = p.getString("player_style", "ORIGINAL") ?: "ORIGINAL"
         )
     }
 
@@ -57,6 +59,7 @@ object PlayerDesignSettings {
             .putFloat("artwork_alpha", design.artworkAlpha)
             .putFloat("control_alpha", design.controlAlpha)
             .putBoolean("pixel_font", design.pixelFont)
+            .putString("player_style", design.playerStyle)
             .apply()
     }
 
