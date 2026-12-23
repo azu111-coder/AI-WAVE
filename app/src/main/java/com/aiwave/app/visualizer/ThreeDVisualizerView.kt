@@ -91,7 +91,7 @@ private class ThreeDSceneRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
         GLES20.glViewport(0, 0, w.coerceAtLeast(1), h.coerceAtLeast(1))
         Matrix.perspectiveM(projection, 0, 58f, w.coerceAtLeast(1).toFloat() / h.coerceAtLeast(1), 0.1f, 80f)
-        Matrix.setLookAtM(view, 0, 0f, 0f, 8.5f, 0f, 0f, 0f, 1f, 0f)
+        Matrix.setLookAtM(view, 0, 0f, 0f, 8.5f, 0f, 0f, 0f, 0f, 1f, 0f)
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
     }
 
