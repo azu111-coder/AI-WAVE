@@ -126,9 +126,11 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
         Matrix.setLookAtM(view, 0, 0f, 0f, 5.3f, 0f, 0f, 0f, 0f, 1f, 0f)
         GLES20.glUseProgram(program)
         val energy = (bass * 0.65f + treble * 0.35f).coerceIn(0f, 1f)
-        drawMesh(halo, 0f, 0f, -0.75f, 1.48f + energy * 0.20f, angle * 0.28f, 0.04f, 0.78f, 0.42f, 0.75f + energy * 0.35f)
-        drawMesh(halo, 0f, 0f, -0.82f, 1.18f + energy * 0.16f, -angle * 0.42f, 0.08f, 0.34f, 0.24f, 0.52f + energy * 0.25f)
-        drawMesh(core, 0f, 0f, 0.05f, 1f + bass * 0.13f, angle * 18f, 0.035f, 0.20f, 0.15f, 1.05f + energy * 0.65f)
+        // Stronger, more dimensional beat response: the core breathes with
+        // bass while the two orbital halos flare with the full-spectrum energy.
+        drawMesh(halo, 0f, 0f, -0.75f, 1.48f + energy * 0.28f, angle * 0.28f, 0.04f, 0.92f, 0.48f, 0.95f + energy * 0.75f)
+        drawMesh(halo, 0f, 0f, -0.82f, 1.18f + energy * 0.22f, -angle * 0.42f, 0.08f, 0.48f, 0.30f, 0.72f + energy * 0.65f)
+        drawMesh(core, 0f, 0f, 0.05f, 1f + bass * 0.22f + energy * 0.035f, angle * 18f, 0.035f, 0.25f, 0.17f, 1.25f + energy * 1.05f)
         drawParticles(energy)
     }
 
