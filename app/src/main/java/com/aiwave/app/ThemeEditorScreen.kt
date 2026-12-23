@@ -43,7 +43,7 @@ fun ThemeEditorScreen(
         EditorSection("ГОТОВЫЕ ОФОРМЛЕНИЯ", "Выбери основу и настрой плеер под себя", ink, muted) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onDesignChange(PlayerDesign()) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF000000), contentColor = Color.White)) { Text("ОРИГИНАЛ") }
-                Button(onClick = { onDesignChange(design.copy(backgroundColor = 0xFFF2F3F5, panelColor = 0xFFFFFFFF, accentColor = 0xFF111827, textScale = 1f, controlScale = 1f, visualizerScale = 1f, cornerRadius = 30f, pixelFont = false, playerStyle = "PURE")) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE7E9ED), contentColor = Color(0xFF111827))) { Text("ЧИСТЫЙ") }
+                Button(onClick = { onDesignChange(design.copy(backgroundColor = 0xFFF2F3F5, panelColor = 0xFFFFFFFF, accentColor = 0xFF111827, textScale = 1f, controlScale = 1f, visualizerScale = 1f, cornerRadius = 30f, pixelFont = false, playerStyle = "PURE")) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE7E9ED), contentColor = Color(0xFF111827))) { Text("СВЕТЛЫЙ") }
                 Button(onClick = { onDesignChange(design.copy(backgroundColor = 0xFF080B14, panelColor = 0xFF151B2B, accentColor = 0xFF39F58A, textScale = 1f, controlScale = 1.08f, visualizerScale = 1.15f, cornerRadius = 16f, pixelFont = true, playerStyle = "NEON")) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF151B2B), contentColor = Color(0xFF39F58A))) { Text("НЕОН") }
             }
         }
@@ -61,7 +61,16 @@ fun ThemeEditorScreen(
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                             .background(if (selected) design.accent.copy(alpha = 0.14f) else design.panel)
-                            .clickable { onDesignChange(design.copy(playerStyle = style)) }
+                            .clickable {
+                                onDesignChange(
+                                    when (style) {
+                                        "PURE" -> design.copy(playerStyle = style, backgroundColor = 0xFFF2F3F5, panelColor = 0xFFFFFFFF, accentColor = 0xFF111827, pixelFont = false, cornerRadius = 30f)
+                                        "NEON" -> design.copy(playerStyle = style, backgroundColor = 0xFF080B14, panelColor = 0xFF151B2B, accentColor = 0xFF39F58A, pixelFont = true, cornerRadius = 16f)
+                                        "MINIMAL" -> design.copy(playerStyle = style, backgroundColor = 0xFF000000, panelColor = 0xFF101010, accentColor = 0xFFFFFFFF, cornerRadius = 4f)
+                                        else -> design.copy(playerStyle = style)
+                                    }
+                                )
+                            }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
