@@ -12,11 +12,14 @@ data class PlayerDesign(
     val controlScale: Float = 1f,
     val visualizerScale: Float = 1f,
     val cornerRadius: Float = 12f,
+    val panelAlpha: Float = 0.88f,
+    val artworkAlpha: Float = 1f,
+    val controlAlpha: Float = 1f,
     val pixelFont: Boolean = true
 ) {
     val background: Color get() = Color(backgroundColor)
-    val panel: Color get() = Color(panelColor)
-    val accent: Color get() = Color(accentColor)
+    val panel: Color get() = Color(panelColor).copy(alpha = panelAlpha)
+    val accent: Color get() = Color(accentColor).copy(alpha = controlAlpha)
 }
 
 val LocalPlayerDesign = staticCompositionLocalOf { PlayerDesign() }
@@ -34,6 +37,9 @@ object PlayerDesignSettings {
             controlScale = p.getFloat("control_scale", 1f).coerceIn(0.75f, 1.4f),
             visualizerScale = p.getFloat("visualizer_scale", 1f).coerceIn(0.6f, 1.5f),
             cornerRadius = p.getFloat("corner_radius", 12f).coerceIn(0f, 28f),
+            panelAlpha = p.getFloat("panel_alpha", 0.88f).coerceIn(0.1f, 1f),
+            artworkAlpha = p.getFloat("artwork_alpha", 1f).coerceIn(0.1f, 1f),
+            controlAlpha = p.getFloat("control_alpha", 1f).coerceIn(0.1f, 1f),
             pixelFont = p.getBoolean("pixel_font", true)
         )
     }
@@ -47,6 +53,9 @@ object PlayerDesignSettings {
             .putFloat("control_scale", design.controlScale)
             .putFloat("visualizer_scale", design.visualizerScale)
             .putFloat("corner_radius", design.cornerRadius)
+            .putFloat("panel_alpha", design.panelAlpha)
+            .putFloat("artwork_alpha", design.artworkAlpha)
+            .putFloat("control_alpha", design.controlAlpha)
             .putBoolean("pixel_font", design.pixelFont)
             .apply()
     }
