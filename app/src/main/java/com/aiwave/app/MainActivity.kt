@@ -619,7 +619,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(155.dp)
-                .clip(artworkShape)
+                .clip(RoundedCornerShape(12.dp))
                 .background(
                     Brush.linearGradient(
                         listOf(
