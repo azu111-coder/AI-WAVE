@@ -17,21 +17,27 @@ data class EqualizerBand(val frequency: String, val level: Int)
 object AudioEqualizer {
 
     private var equalizer: Equalizer? = null
+    private var attachedSessionId: Int = 0
 
     var isAvailable = false
         private set
 
     fun attach(sessionId: Int) {
-        release()
+        if (sessionId <= 0) return
+        // Do not tear down and recreate the audio effect when the same
+        // session reports its ID again. UI navigation never owns this effect.
+        if (sessionId == attachedSessionId && equalizer != null) return
 
+        release()
         try {
             equalizer = Equalizer(0, sessionId).apply {
                 enabled = true
             }
-
+            attachedSessionId = sessionId
             isAvailable = true
         } catch (_: Exception) {
             equalizer = null
+            attachedSessionId = 0
             isAvailable = false
         }
     }
@@ -147,6 +153,7 @@ object AudioEqualizer {
         }
 
         equalizer = null
+        attachedSessionId = 0
         isAvailable = false
     }
 }
