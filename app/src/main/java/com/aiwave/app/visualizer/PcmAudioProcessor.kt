@@ -22,6 +22,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
     override fun queueInput(inputBuffer: ByteBuffer) {
         val size = inputBuffer.remaining()
         val copy = inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        val basePosition = copy.position()
         if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT && inputAudioFormat.channelCount > 0) {
             val channels = inputAudioFormat.channelCount
             val frames = size / (2 * channels)
@@ -33,7 +34,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
                 for (i in 0 until WINDOW_SIZE) {
                     val frame = (i * step).toInt().coerceAtMost(frames - 1)
                     var mono = 0
-                    for (channel in 0 until channels) mono += copy.getShort((frame * channels + channel) * 2).toInt()
+                    for (channel in 0 until channels) mono += copy.getShort(basePosition + (frame * channels + channel) * 2).toInt()
                     mono /= channels
                     waveform[i] = (mono shr 8).toByte()
                     val sample = mono / 32768.0
