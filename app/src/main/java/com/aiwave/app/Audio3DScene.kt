@@ -1,7 +1,7 @@
 package com.aiwave.app
 
 import android.content.Context
-import android.media.audiofx.Visualizer
+import com.aiwave.app.visualizer.AudioCaptureManager
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
@@ -84,7 +84,7 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
     @Volatile var playing = false
     @Volatile private var bass = 0f
     @Volatile private var treble = 0f
-    private var visualizer: Visualizer? = null
+    private var audioSubscription: Long? = null
     private var visualizerSessionId = 0
     private var program = 0
     private var mvp = FloatArray(16)
@@ -167,38 +167,35 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
     }
 
     fun attachAudio(sessionId: Int) {
-        if (sessionId <= 0 || (sessionId == visualizerSessionId && visualizer?.enabled == true)) return
+        if (sessionId <= 0 || (sessionId == visualizerSessionId && audioSubscription != null)) return
         releaseAudio()
-        try {
-            visualizer = Visualizer(sessionId).apply {
-                captureSize = Visualizer.getCaptureSizeRange()[1].coerceAtMost(1024)
-                setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-                    override fun onWaveFormDataCapture(v: Visualizer?, waveform: ByteArray?, rate: Int) {
-                        if (waveform != null && waveform.isNotEmpty()) {
-                            var sum = 0f
-                            for (sample in waveform) { val n = (sample.toInt() + 128) / 255f; sum += n * n }
-                            bass = (kotlin.math.sqrt(sum / waveform.size) * 2.8f).coerceIn(0f, 1f)
-                        }
+        audioSubscription = AudioCaptureManager.subscribe(
+            sessionId,
+            AudioCaptureManager.Listener { waveform, fft ->
+                if (waveform != null && waveform.isNotEmpty()) {
+                    var sum = 0f
+                    for (sample in waveform) {
+                        val n = (sample.toInt() + 128) / 255f
+                        sum += n * n
                     }
-                    override fun onFftDataCapture(v: Visualizer?, fft: ByteArray?, rate: Int) {
-                        if (fft != null && fft.size > 16) {
-                            var low = 0f; var high = 0f
-                            for (i in 2..12 step 2) low += kotlin.math.abs(fft[i].toInt()).toFloat()
-                            for (i in 24 until minOf(fft.size, 100) step 2) high += kotlin.math.abs(fft[i].toInt()).toFloat()
-                            bass = (low / 700f).coerceIn(0f, 1f)
-                            treble = (high / 1800f).coerceIn(0f, 1f)
-                        }
-                    }
-                }, Visualizer.getMaxCaptureRate() / 2, true, true)
-                enabled = true
+                    bass = (kotlin.math.sqrt(sum / waveform.size) * 2.8f).coerceIn(0f, 1f)
+                }
+                if (fft != null && fft.size > 16) {
+                    var low = 0f
+                    var high = 0f
+                    for (i in 2..12 step 2) low += kotlin.math.abs(fft[i].toInt()).toFloat()
+                    for (i in 24 until minOf(fft.size, 100) step 2) high += kotlin.math.abs(fft[i].toInt()).toFloat()
+                    bass = (low / 700f).coerceIn(0f, 1f)
+                    treble = (high / 1800f).coerceIn(0f, 1f)
+                }
             }
-            visualizerSessionId = sessionId
-        } catch (_: Exception) { visualizer = null; visualizerSessionId = 0 }
+        )
+        visualizerSessionId = if (audioSubscription != null) sessionId else 0
     }
 
     fun releaseAudio() {
-        try { visualizer?.enabled = false; visualizer?.release() } catch (_: Exception) {}
-        visualizer = null
+        audioSubscription?.let(AudioCaptureManager::unsubscribe)
+        audioSubscription = null
         visualizerSessionId = 0
     }
 
