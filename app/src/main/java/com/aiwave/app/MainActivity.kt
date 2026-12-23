@@ -1149,7 +1149,6 @@ fun TrackRow(
 }
 
 @Composable
-@Composable
 fun FullPlayerScreen(
     track: Track,
     isPlaying: Boolean,
