@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +59,7 @@ private val Panel = Color(0xFF151515)
 private val MidGray = Color(0xFF888888)
 private val Green = Color(0xFF39F58A)
 private val BorderGray = Color(0xFF333333)
+private val PixelFont = FontFamily(Font(com.aiwave.app.R.font.pixelify_sans, FontWeight.Normal))
 
 data class Track(
     val title: String,
@@ -1024,14 +1027,17 @@ fun MiniPlayer(
                 track.title,
                 color = White,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Normal,
+                fontFamily = PixelFont,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 track.artist,
                 color = MidGray,
-                fontSize = 10.sp
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Normal,
+                fontFamily = PixelFont
             )
         }
 
@@ -1172,14 +1178,15 @@ fun FullPlayerScreen(
             track.title,
             color = White,
             fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Normal,
+            fontFamily = PixelFont,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
 
         Spacer(Modifier.height(8.dp))
 
-        Text(track.artist, color = MidGray, fontSize = 14.sp)
+        Text(track.artist, color = MidGray, fontSize = 14.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
 
         Spacer(Modifier.height(25.dp))
 
@@ -1202,8 +1209,8 @@ fun FullPlayerScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(formatTime(currentPosition), color = MidGray, fontSize = 11.sp)
-            Text(formatTime(duration), color = MidGray, fontSize = 11.sp)
+            Text(formatTime(currentPosition), color = MidGray, fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
+            Text(formatTime(duration), color = MidGray, fontSize = 11.sp, fontWeight = FontWeight.Normal, fontFamily = PixelFont)
         }
 
         Spacer(Modifier.height(25.dp))
