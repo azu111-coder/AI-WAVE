@@ -8,16 +8,19 @@ android {
     namespace = "com.aiwave.app"
     compileSdk = 35
 
-    buildFeatures {\n        compose = true\n        buildConfig = true\n    }\n\n    defaultConfig {\n        buildConfigField("String", "SUPABASE_URL", "\\"https://czapaetcunoiqjeoiobl.supabase.co\\"")\n        buildConfigField("String", "SUPABASE_ANON_KEY", "\\"sb_publishable_Wjdx7gJkYStGvAFS-DpLgg_5Ea5DxXs\\"")
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    defaultConfig {
         applicationId = "com.aiwave.app"
         minSdk = 23
         targetSdk = 35
         versionCode = 1
         versionName = "0.1"
-    }
-
-    buildFeatures {
-        compose = true
+        buildConfigField("String", "SUPABASE_URL", "\"https://czapaetcunoiqjeoiobl.supabase.co\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"sb_publishable_Wjdx7gJkYStGvAFS-DpLgg_5Ea5DxXs\"")
     }
 
     compileOptions {
