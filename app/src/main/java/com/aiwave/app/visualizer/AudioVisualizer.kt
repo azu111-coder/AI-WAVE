@@ -40,7 +40,7 @@ fun AudioVisualizer(
         )
     }
     var captureActive by remember { mutableStateOf(false) }
-    val glViewRef = remember { AtomicReference<ThreeDVisualizerView?>(null) }
+    val glViewRef = remember { AtomicReference<AuroraVisualizerView?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { permissionGranted = it }
@@ -146,6 +146,7 @@ private fun fftToLogBands(fft: ByteArray): FloatArray {
     return output
 }
 
+
 @Composable
 fun VisualModeGlyph(mode: VisualizerMode, selected: Boolean) {
     val color = if (selected) Color(0xFF39F58A) else Color(0xFF8A9B91)
@@ -153,71 +154,48 @@ fun VisualModeGlyph(mode: VisualizerMode, selected: Boolean) {
         val w = size.width
         val h = size.height
         val center = androidx.compose.ui.geometry.Offset(w / 2f, h / 2f)
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.7f)
         when (mode) {
             VisualizerMode.OFF -> drawCircle(color, 3f, center)
-            VisualizerMode.TUNNEL_3D -> {
+            VisualizerMode.SPECTRUM_BARS, VisualizerMode.DANCER_SPECTRUM -> repeat(11) { i ->
+                val x = w * (0.12f + i * 0.076f)
+                val bh = h * (0.18f + kotlin.math.abs(kotlin.math.sin(i * 0.8f)) * 0.62f)
+                drawLine(color, androidx.compose.ui.geometry.Offset(x, h * 0.5f - bh / 2f),
+                    androidx.compose.ui.geometry.Offset(x, h * 0.5f + bh / 2f), 2f)
+            }
+            VisualizerMode.SPECTRUM_RINGS, VisualizerMode.CIRCLE_EQ -> {
                 repeat(4) { i ->
-                    drawCircle(
-                        color.copy(alpha = 1f - i * 0.18f),
-                        h * (0.12f + i * 0.09f),
-                        center,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f)
-                    )
+                    drawCircle(color.copy(alpha = 0.9f - i * 0.16f), h * (0.12f + i * 0.09f), center, style = stroke)
+                }
+                if (mode == VisualizerMode.CIRCLE_EQ) repeat(16) { i ->
+                    val a = i * (2f * Math.PI.toFloat() / 16f)
+                    drawLine(color, center, androidx.compose.ui.geometry.Offset(
+                        center.x + kotlin.math.cos(a) * w * 0.46f,
+                        center.y + kotlin.math.sin(a) * h * 0.46f
+                    ), 1.4f)
                 }
             }
-            VisualizerMode.GALAXY_3D, VisualizerMode.PARTICLES -> repeat(12) { i ->
-                val a = i * 0.5236f
-                drawCircle(
-                    color,
-                    2.2f,
-                    androidx.compose.ui.geometry.Offset(
-                        center.x + kotlin.math.cos(a) * w * 0.32f,
-                        center.y + kotlin.math.sin(a) * h * 0.32f
-                    )
-                )
-            }
-            VisualizerMode.ORBITAL_3D, VisualizerMode.VINYL -> {
-                drawCircle(color, h * 0.38f, center, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
-                drawOval(
-                    color,
-                    androidx.compose.ui.geometry.Offset(w * 0.18f, h * 0.37f),
-                    androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.26f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f)
-                )
-            }
-            VisualizerMode.LIQUID_3D, VisualizerMode.WAVE -> {
-                val path = androidx.compose.ui.graphics.Path()
-                for (i in 0..24) {
-                    val x = w * i / 24f
-                    val y = center.y + kotlin.math.sin(i * 0.65f) * h * 0.25f
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
-            }
-            VisualizerMode.DIGITAL_WORLD, VisualizerMode.MATRIX -> {
-                repeat(5) { i ->
-                    drawLine(
-                        color.copy(alpha = 0.7f),
-                        androidx.compose.ui.geometry.Offset(w * i / 5f, h * 0.18f),
-                        androidx.compose.ui.geometry.Offset(w * i / 5f, h * 0.82f),
-                        1.5f
-                    )
-                    drawLine(
-                        color.copy(alpha = 0.7f),
-                        androidx.compose.ui.geometry.Offset(w * 0.1f, h * i / 5f),
-                        androidx.compose.ui.geometry.Offset(w * 0.9f, h * i / 5f),
-                        1.5f
-                    )
+            VisualizerMode.AURORA, VisualizerMode.LIQUID_WAVE, VisualizerMode.RIBBON_WAVES -> {
+                val layers = if (mode == VisualizerMode.RIBBON_WAVES) 5 else 3
+                repeat(layers) { layer ->
+                    val path = androidx.compose.ui.graphics.Path()
+                    for (i in 0..28) {
+                        val x = w * i / 28f
+                        val y = center.y + (layer - (layers - 1) / 2f) * h * 0.13f +
+                            kotlin.math.sin(i * 0.42f + layer * 0.7f) * h * 0.16f
+                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    drawPath(path, color.copy(alpha = 1f - layer * 0.12f), style = stroke)
                 }
             }
-            VisualizerMode.DUAL_VU, VisualizerMode.SPECTRUM -> repeat(9) { i ->
-                val barHeight = (0.2f + kotlin.math.abs(kotlin.math.sin(i * 0.8f)) * 0.7f) * h
-                drawLine(
-                    color,
-                    androidx.compose.ui.geometry.Offset(i * w / 9f + 2f, h),
-                    androidx.compose.ui.geometry.Offset(i * w / 9f + 2f, h - barHeight),
-                    2.5f
-                )
+            VisualizerMode.MAGMA_FLOW -> {
+                repeat(18) { i ->
+                    val a = i * 2.39996f
+                    val r = w * (0.08f + (i % 7) * 0.055f)
+                    drawCircle(color.copy(alpha = 0.55f + (i % 4) * 0.1f), 1.8f,
+                        androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(a) * r,
+                            center.y + kotlin.math.sin(a) * r))
+                }
             }
         }
     }
