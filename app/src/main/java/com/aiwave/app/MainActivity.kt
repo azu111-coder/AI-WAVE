@@ -20,6 +20,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -481,18 +488,15 @@ fun MainNavigation(
                     selected = selectedTab == tab,
                     onClick = { onTabSelected(tab) },
                     icon = {
-                        Text(
-                            text = when (tab) {
-                                AppTab.HOME -> "⌂"
-                                AppTab.SEARCH -> "⌕"
-                                AppTab.LIBRARY -> "♫"
-                                AppTab.PRESETS -> "≋"
-                                AppTab.VISUAL -> "◉"
-                                AppTab.SETTINGS -> "⚙"
-                            },
-                            fontSize = 21.sp,
-                            color = White
-                        )
+                        val image = when (tab) {
+                            AppTab.HOME -> Icons.Filled.Home
+                            AppTab.SEARCH -> Icons.Filled.Search
+                            AppTab.LIBRARY -> Icons.Filled.LibraryMusic
+                            AppTab.PRESETS -> Icons.Filled.Tune
+                            AppTab.VISUAL -> Icons.Filled.GraphicEq
+                            AppTab.SETTINGS -> Icons.Filled.Settings
+                        }
+                        Icon(imageVector = image, contentDescription = label)
                     },
                     label = {
                         Text(
