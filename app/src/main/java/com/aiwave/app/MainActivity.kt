@@ -1,8 +1,6 @@
 
 package com.aiwave.app
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -121,14 +119,6 @@ class MainActivity : ComponentActivity() {
 fun iWayApp(incomingUri: Uri?) {
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    val audioPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { }
-    LaunchedEffect(Unit) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
     // Keep the MediaController connection tied to the application, not to a
     // transient UI Context wrapper that may be replaced during navigation.
     val appContext = remember(context) { context.applicationContext }
