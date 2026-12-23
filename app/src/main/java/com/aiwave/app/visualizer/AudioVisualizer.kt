@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlin.math.ln
@@ -102,7 +103,7 @@ fun AudioVisualizer(
 @Composable
 fun VisualModeGlyph(mode: VisualizerMode, selected: Boolean) {
     val color = if (selected) Color(0xFF39F58A) else Color(0xFF8A9B91)
-    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+    androidx.compose.foundation.Canvas(Modifier.size(42.dp)) {
         val w = size.width
         val h = size.height
         val center = androidx.compose.ui.geometry.Offset(w / 2f, h / 2f)
