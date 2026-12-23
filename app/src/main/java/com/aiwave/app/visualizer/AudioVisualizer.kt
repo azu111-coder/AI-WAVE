@@ -1,9 +1,5 @@
 package com.aiwave.app.visualizer
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,13 +9,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
-import com.aiwave.app.visualizer.AudioCaptureManager
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ln
 import kotlin.math.sqrt
@@ -31,31 +24,15 @@ fun AudioVisualizer(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
-    val context = LocalContext.current
-    var permissionGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
-        )
-    }
     var captureActive by remember { mutableStateOf(false) }
     val glViewRef = remember { AtomicReference<AuroraVisualizerView?>(null) }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { permissionGranted = it }
 
-    LaunchedEffect(Unit) {
-        if (!permissionGranted) {
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
-    DisposableEffect(sessionId, permissionGranted) {
-        val subscription = if (permissionGranted && sessionId > 0) {
+    DisposableEffect(sessionId) {
+        val subscription = if (sessionId > 0) {
             AudioCaptureManager.subscribe(sessionId, AudioCaptureManager.Listener { _, fft ->
-                if (fft != null && fft.size >= 8) glViewRef.get()?.setAudioLevels(fftToLogBands(fft))
+                if (fft != null && fft.size >= 8) {
+                    glViewRef.get()?.setAudioLevels(fftToLogBands(fft))
+                }
             })
         } else null
         captureActive = subscription != null
@@ -66,9 +43,7 @@ fun AudioVisualizer(
     }
 
     DisposableEffect(Unit) {
-        onDispose {
-            glViewRef.getAndSet(null)?.onPause()
-        }
+        onDispose { glViewRef.getAndSet(null)?.onPause() }
     }
 
     Box(
@@ -89,18 +64,12 @@ fun AudioVisualizer(
             }
         )
 
-        if (!permissionGranted) {
+        if (sessionId <= 0 || !captureActive) {
             Text(
-                "ALLOW AUDIO ACCESS TO VISUALIZE",
-                color = Color(0xFF39F58A),
+                "WAITING FOR PLAYER AUDIO",
+                color = Color(0xFF718078),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold
-            )
-        } else if (sessionId <= 0 || !captureActive) {
-            Text(
-                "WAITING FOR AUDIO SESSION",
-                color = Color(0xFF718078),
-                fontSize = 9.sp
             )
         }
     }
