@@ -32,6 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -1192,6 +1197,32 @@ fun FullPlayerScreen(
             contentAlignment = Alignment.Center
         ) {
             Text("♫", color = Color.White.copy(alpha = 0.88f), fontSize = 110.sp)
+        }
+
+        if (isPureStyle) {
+            Canvas(Modifier.fillMaxWidth().height(34.dp)) {
+                val arcSize = Size(size.width - 24.dp.toPx(), size.height * 2f)
+                val arcTopLeft = Offset(12.dp.toPx(), 0f)
+                drawArc(
+                    color = design.accent.copy(alpha = 0.18f),
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                )
+                val progress = if (duration > 0L) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+                drawArc(
+                    color = design.accent,
+                    startAngle = 180f,
+                    sweepAngle = 180f * progress,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
         }
 
         Spacer(Modifier.height(35.dp))
