@@ -568,6 +568,7 @@ fun HomeScreen(
     onPlayPause: () -> Unit,
     onOpenPlayer: () -> Unit
 ) {
+    val design = LocalPlayerDesign.current
     Column(
         modifier = Modifier
             .fillMaxSize()
