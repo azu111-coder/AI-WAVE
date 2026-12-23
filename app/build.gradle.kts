@@ -65,14 +65,14 @@ val downloadPixelifyFont by tasks.registering {
     doLast {
         if (!pixelifyFontFile.exists()) {
             pixelifyFontFile.parentFile.mkdirs()
-            URL("https://raw.githubusercontent.com/google/fonts/39df74aba80df8157546034b878e8be1eb565ced/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf")
+            URL("https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf")
                 .openStream().use { input ->
                     pixelifyFontFile.outputStream().use { output -> input.copyTo(output) }
                 }
         }
         if (!pixelifyLicenseFile.exists()) {
             pixelifyLicenseFile.parentFile.mkdirs()
-            URL("https://raw.githubusercontent.com/google/fonts/39df74aba80df8157546034b878e8be1eb565ced/ofl/pixelifysans/OFL.txt")
+            URL("https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/pixelifysans/OFL.txt")
                 .openStream().use { input ->
                     pixelifyLicenseFile.outputStream().use { output -> input.copyTo(output) }
                 }
