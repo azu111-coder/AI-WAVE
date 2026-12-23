@@ -31,6 +31,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -856,7 +857,7 @@ fun PresetsScreen(
                             value = band.level.toFloat(),
                             onValueChange = { onBandChanged(index, it.toInt()) },
                             valueRange = minimum.toFloat()..maximum.toFloat(),
-                            modifier = Modifier.weight(1f).width(34.dp),
+                            modifier = Modifier.width(105.dp).height(24.dp).rotate(270f),
                             colors = SliderDefaults.colors(thumbColor = Green, activeTrackColor = Green, inactiveTrackColor = BorderGray)
                         )
                         Text(band.frequency, color = MidGray, fontSize = 7.sp, maxLines = 1)
