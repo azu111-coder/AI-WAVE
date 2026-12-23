@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.aiwave.app.visualizer.ShowModeScreen
@@ -134,6 +136,49 @@ fun iWayApp(incomingUri: Uri?) {
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var audioSessionId by remember { mutableIntStateOf(0) }
     var selectedPreset by remember { mutableStateOf("NORMAL") }
+    val playerPrefs = remember { context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE) }
+    var shuffleEnabled by remember { mutableStateOf(playerPrefs.getBoolean("shuffle", false)) }
+    var repeatMode by remember { mutableIntStateOf(playerPrefs.getInt("repeat_mode", Player.REPEAT_MODE_OFF)) }
+    var playbackSpeed by remember { mutableFloatStateOf(playerPrefs.getFloat("playback_speed", 1f)) }
+    var showPlayerTools by remember { mutableStateOf(false) }
+    var sleepTimerMinutes by remember { mutableIntStateOf(0) }
+    var sleepTimerJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val favoriteUris = remember { mutableStateListOf<String>().apply { addAll(playerPrefs.getStringSet("favorites", emptySet()).orEmpty()) } }
+    fun toggleFavorite(uri: Uri) {
+        val key = uri.toString()
+        if (favoriteUris.contains(key)) favoriteUris.remove(key) else favoriteUris.add(key)
+        playerPrefs.edit().putStringSet("favorites", favoriteUris.toSet()).apply()
+    }
+    fun updateShuffle(enabled: Boolean) {
+        shuffleEnabled = enabled
+        playerPrefs.edit().putBoolean("shuffle", enabled).apply()
+        controller?.shuffleModeEnabled = enabled
+    }
+    fun updateRepeat(mode: Int) {
+        repeatMode = mode
+        playerPrefs.edit().putInt("repeat_mode", mode).apply()
+        controller?.repeatMode = mode
+    }
+    fun updateSpeed(speed: Float) {
+        playbackSpeed = speed
+        playerPrefs.edit().putFloat("playback_speed", speed).apply()
+        controller?.setPlaybackParameters(PlaybackParameters(speed))
+    }
+    fun startSleepTimer(minutes: Int) {
+        sleepTimerJob?.cancel()
+        sleepTimerMinutes = minutes
+        sleepTimerJob = scope.launch {
+            delay(minutes * 60_000L)
+            controller?.pause()
+            sleepTimerMinutes = 0
+            sleepTimerJob = null
+        }
+    }
+    fun cancelSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        sleepTimerMinutes = 0
+    }
     var equalizerBands by remember { mutableStateOf(AudioEqualizer.bands()) }
     val equalizerRange = AudioEqualizer.bandRange()
     val remoteTracks = remember { mutableStateListOf<Track>() }
@@ -247,6 +292,11 @@ fun iWayApp(incomingUri: Uri?) {
     }
 
     LaunchedEffect(controller) {
+        controller?.let { player ->
+            player.shuffleModeEnabled = shuffleEnabled
+            player.repeatMode = repeatMode
+            player.setPlaybackParameters(PlaybackParameters(playbackSpeed))
+        }
         while (controller != null) {
             val player = controller
 
@@ -383,6 +433,9 @@ fun iWayApp(incomingUri: Uri?) {
                         onNext = { playNext() },
                         onPrevious = { playPrevious() },
                         onSeek = { controller?.seekTo(it) },
+                        isFavorite = selectedTrack!!.uri.toString() in favoriteUris,
+                        onToggleFavorite = { toggleFavorite(selectedTrack!!.uri) },
+                        onOpenTools = { showPlayerTools = true },
                         selectedTab = selectedTab,
                         onNavigate = { tab -> selectedTab = tab; showFullPlayer = false },
                         audioSessionId = audioSessionId
@@ -425,6 +478,20 @@ fun iWayApp(incomingUri: Uri?) {
                         }
                     )
                 }
+            }
+            if (showPlayerTools) {
+                PlayerToolsDialog(
+                    shuffleEnabled = shuffleEnabled,
+                    repeatMode = repeatMode,
+                    playbackSpeed = playbackSpeed,
+                    sleepTimerMinutes = sleepTimerMinutes,
+                    onShuffleChange = { updateShuffle(it) },
+                    onRepeatChange = { updateRepeat(it) },
+                    onSpeedChange = { updateSpeed(it) },
+                    onSleepTimer = { startSleepTimer(it) },
+                    onCancelSleepTimer = { cancelSleepTimer() },
+                    onDismiss = { showPlayerTools = false }
+                )
             }
             }
         }
@@ -1160,6 +1227,9 @@ fun FullPlayerScreen(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onSeek: (Long) -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onOpenTools: () -> Unit,
     selectedTab: AppTab,
     onNavigate: (AppTab) -> Unit,
     audioSessionId: Int
@@ -1212,7 +1282,7 @@ fun FullPlayerScreen(
                 letterSpacing = 3.sp
             )
             Spacer(Modifier.weight(1f))
-            Text("•••", color = iconTint, fontSize = 22.sp, modifier = Modifier.padding(horizontal = 8.dp))
+            TextButton(onClick = onOpenTools, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("•••", color = iconTint, fontSize = 22.sp) }
         }
 
         Box(
@@ -1295,6 +1365,9 @@ fun FullPlayerScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+            TextButton(onClick = onToggleFavorite, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                Text(if (isFavorite) "★" else "☆", color = iconTint, fontSize = 25.sp)
             }
             Box(
                 modifier = Modifier
@@ -1426,6 +1499,90 @@ fun FullPlayerScreen(
             }
         }
     }
+}
+
+@Composable
+fun PlayerToolsDialog(
+    shuffleEnabled: Boolean,
+    repeatMode: Int,
+    playbackSpeed: Float,
+    sleepTimerMinutes: Int,
+    onShuffleChange: (Boolean) -> Unit,
+    onRepeatChange: (Int) -> Unit,
+    onSpeedChange: (Float) -> Unit,
+    onSleepTimer: (Int) -> Unit,
+    onCancelSleepTimer: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val repeatLabel = when (repeatMode) {
+        Player.REPEAT_MODE_ONE -> "ОДИН ТРЕК"
+        Player.REPEAT_MODE_ALL -> "ВСЁ ПО КРУГУ"
+        else -> "ВЫКЛЮЧЕН"
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF151515),
+        title = { Text("УПРАВЛЕНИЕ iWΛY", color = Color.White, letterSpacing = 2.sp) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("СЛУЧАЙНЫЙ ПОРЯДОК", color = Color.White, fontSize = 11.sp)
+                        Text("Перемешать очередь", color = MidGray, fontSize = 9.sp)
+                    }
+                    Switch(checked = shuffleEnabled, onCheckedChange = onShuffleChange)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("ПОВТОР", color = Color.White, fontSize = 11.sp)
+                        Text(repeatLabel, color = Green, fontSize = 9.sp)
+                    }
+                    TextButton(onClick = {
+                        onRepeatChange(when (repeatMode) {
+                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                            else -> Player.REPEAT_MODE_OFF
+                        })
+                    }) { Text("ИЗМЕНИТЬ", color = Green) }
+                }
+                Text("СКОРОСТЬ ВОСПРОИЗВЕДЕНИЯ", color = Color.White, fontSize = 10.sp, letterSpacing = 1.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
+                        val selected = playbackSpeed == speed
+                        TextButton(
+                            onClick = { onSpeedChange(speed) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 2.dp)
+                        ) { Text("${speed}x", color = if (selected) Green else MidGray, fontSize = 10.sp) }
+                    }
+                }
+                Divider(color = BorderGray)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("ТАЙМЕР СНА", color = Color.White, fontSize = 11.sp)
+                        Text(
+                            if (sleepTimerMinutes > 0) "ОСТАЛОСЬ: $sleepTimerMinutes МИН." else "ОСТАНОВИТЬ МУЗЫКУ ПО ТАЙМЕРУ",
+                            color = MidGray,
+                            fontSize = 9.sp
+                        )
+                    }
+                    if (sleepTimerMinutes > 0) {
+                        TextButton(onClick = onCancelSleepTimer) { Text("ОТМЕНА", color = Color(0xFFFF7777)) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(15, 30, 45, 60, 90).forEach { minutes ->
+                        TextButton(
+                            onClick = { onSleepTimer(minutes) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 0.dp)
+                        ) { Text("$minutes", color = Green, fontSize = 10.sp) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("ГОТОВО", color = Green) } }
+    )
 }
 
 fun formatTime(milliseconds: Long): String {
