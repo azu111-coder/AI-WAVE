@@ -15,6 +15,9 @@ data class PlayerDesign(
     val panelAlpha: Float = 0.88f,
     val artworkAlpha: Float = 1f,
     val controlAlpha: Float = 1f,
+    val iconAlpha: Float = 1f,
+    val buttonAlpha: Float = 0.18f,
+    val progressAlpha: Float = 0.9f,
     val pixelFont: Boolean = true,
     val playerStyle: String = "ORIGINAL"
 ) {
@@ -41,6 +44,9 @@ object PlayerDesignSettings {
             panelAlpha = p.getFloat("panel_alpha", 0.88f).coerceIn(0.1f, 1f),
             artworkAlpha = p.getFloat("artwork_alpha", 1f).coerceIn(0.1f, 1f),
             controlAlpha = p.getFloat("control_alpha", 1f).coerceIn(0.1f, 1f),
+            iconAlpha = p.getFloat("icon_alpha", 1f).coerceIn(0.1f, 1f),
+            buttonAlpha = p.getFloat("button_alpha", 0.18f).coerceIn(0f, 1f),
+            progressAlpha = p.getFloat("progress_alpha", 0.9f).coerceIn(0.1f, 1f),
             pixelFont = p.getBoolean("pixel_font", true),
             playerStyle = p.getString("player_style", "ORIGINAL") ?: "ORIGINAL"
         )
@@ -58,6 +64,9 @@ object PlayerDesignSettings {
             .putFloat("panel_alpha", design.panelAlpha)
             .putFloat("artwork_alpha", design.artworkAlpha)
             .putFloat("control_alpha", design.controlAlpha)
+            .putFloat("icon_alpha", design.iconAlpha)
+            .putFloat("button_alpha", design.buttonAlpha)
+            .putFloat("progress_alpha", design.progressAlpha)
             .putBoolean("pixel_font", design.pixelFont)
             .putString("player_style", design.playerStyle)
             .apply()
