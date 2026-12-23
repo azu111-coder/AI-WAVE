@@ -1,6 +1,8 @@
 package com.aiwave.app
 
 import android.net.Uri
+import android.content.Context
+import android.provider.OpenableColumns
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -9,6 +11,56 @@ import kotlinx.coroutines.withContext
 
 object SupabaseStorage {
     private const val BUCKET = "music"
+
+    suspend fun uploadAudioTrack(context: Context, track: Track): String = withContext(Dispatchers.IO) {
+        var originalName = track.title
+        context.contentResolver.query(
+            track.uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) originalName = cursor.getString(index) ?: originalName
+            }
+        }
+        val safeName = originalName
+            .substringAfterLast('/')
+            .replace(Regex("[^A-Za-z0-9._ -]"), "_")
+            .replace(' ', '_')
+            .ifBlank { "iway_track.mp3" }
+        val endpoint = BuildConfig.SUPABASE_URL.trimEnd('/') +
+            "/storage/v1/object/" + BUCKET + "/" + Uri.encode(safeName)
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 60000
+            doOutput = true
+            setChunkedStreamingMode(0)
+            setRequestProperty("apikey", BuildConfig.SUPABASE_ANON_KEY)
+            setRequestProperty("Authorization", "Bearer " + BuildConfig.SUPABASE_ANON_KEY)
+            setRequestProperty("Content-Type", context.contentResolver.getType(track.uri) ?: "application/octet-stream")
+            setRequestProperty("x-upsert", "true")
+        }
+        try {
+            val input = context.contentResolver.openInputStream(track.uri)
+                ?: throw IllegalStateException("Не удалось открыть аудиофайл")
+            input.use { source ->
+                connection.outputStream.use { output -> source.copyTo(output) }
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                throw IllegalStateException("Supabase HTTP $code: " + response.take(240))
+            }
+            safeName
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     suspend fun listAudioTracks(): List<Track> = withContext(Dispatchers.IO) {
         val endpoint = BuildConfig.SUPABASE_URL.trimEnd('/') +
