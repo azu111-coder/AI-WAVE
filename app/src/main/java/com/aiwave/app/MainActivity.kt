@@ -124,7 +124,22 @@ fun iWayApp(incomingUri: Uri?) {
         PlayerDesignSettings.save(context, next)
     }
 
-    val tracks = remember { mutableStateListOf<Track>() }
+    val tracks = remember {
+        mutableStateListOf<Track>().apply {
+            val saved = context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE)
+                .getString("local_tracks", null)
+            if (!saved.isNullOrBlank()) {
+                runCatching {
+                    val array = org.json.JSONArray(saved)
+                    for (index in 0 until array.length()) {
+                        val item = array.getJSONObject(index)
+                        val uri = Uri.parse(item.getString("uri"))
+                        add(Track(item.getString("title"), item.optString("artist", "Локальная музыка"), uri))
+                    }
+                }
+            }
+        }
+    }
 
     var selectedTrack by remember { mutableStateOf<Track?>(null) }
     var controller by remember { mutableStateOf<MediaController?>(null) }
@@ -185,6 +200,22 @@ fun iWayApp(incomingUri: Uri?) {
     val remoteTracks = remember { mutableStateListOf<Track>() }
     var remoteLoading by remember { mutableStateOf(false) }
     var remoteError by remember { mutableStateOf<String?>(null) }
+    var uploadingTrackUri by remember { mutableStateOf<String?>(null) }
+
+    fun uploadTrack(track: Track) {
+        scope.launch {
+            uploadingTrackUri = track.uri.toString()
+            runCatching { SupabaseStorage.uploadAudioTrack(context, track) }
+                .onSuccess { fileName ->
+                    Toast.makeText(context, "Загружено в iWay Cloud: $fileName", Toast.LENGTH_LONG).show()
+                    refreshRemoteTracks()
+                }
+                .onFailure { error ->
+                    Toast.makeText(context, error.message ?: "Не удалось загрузить трек. Проверьте права Storage.", Toast.LENGTH_LONG).show()
+                }
+            uploadingTrackUri = null
+        }
+    }
 
     fun refreshRemoteTracks() {
         scope.launch {
@@ -244,6 +275,12 @@ fun iWayApp(incomingUri: Uri?) {
                 uri = uri
             )
         )
+        val savedTracks = org.json.JSONArray()
+        tracks.forEach { track ->
+            savedTracks.put(org.json.JSONObject().put("title", track.title).put("artist", track.artist).put("uri", track.uri.toString()))
+        }
+        context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE)
+            .edit().putString("local_tracks", savedTracks.toString()).apply()
     }
 
     val audioPicker = rememberLauncherForActivityResult(
@@ -457,6 +494,9 @@ fun iWayApp(incomingUri: Uri?) {
                         onEqualizerBandChanged = { index, level -> updateEqualizerBand(index, level) },
                         onTabSelected = { selectedTab = it },
                         tracks = tracks,
+                        favoriteTracks = (tracks + remoteTracks).filter { it.uri.toString() in favoriteUris },
+                        uploadingTrackUri = uploadingTrackUri,
+                        onUploadTrack = { uploadTrack(it) },
                         remoteTracks = remoteTracks,
                         remoteLoading = remoteLoading,
                         remoteError = remoteError,
@@ -513,6 +553,9 @@ fun MainNavigation(
     onEqualizerBandChanged: (Int, Int) -> Unit,
     onTabSelected: (AppTab) -> Unit,
     tracks: List<Track>,
+    favoriteTracks: List<Track>,
+    uploadingTrackUri: String?,
+    onUploadTrack: (Track) -> Unit,
     remoteTracks: List<Track>,
     remoteLoading: Boolean,
     remoteError: String?,
@@ -544,7 +587,8 @@ fun MainNavigation(
                 )
 
                 AppTab.LIBRARY -> LibraryScreen(
-                    tracks, remoteTracks, remoteLoading, remoteError,
+                    tracks, favoriteTracks, uploadingTrackUri, onUploadTrack,
+                    remoteTracks, remoteLoading, remoteError,
                     onRefreshRemote, selectedTrack, onPlayTrack, onAddTrack
                 )
 
@@ -585,9 +629,9 @@ fun MainNavigation(
                 AppTab.HOME to "ГЛАВНАЯ",
                 AppTab.SEARCH to "ПОИСК",
                 AppTab.LIBRARY to "МЕДИАТЕКА",
-                AppTab.PRESETS to "ЭКВАЛАЙЗЕР",
+                AppTab.PRESETS to "AUDIO LAB",
                 AppTab.VISUAL to "ВИЗУАЛ",
-                AppTab.SETTINGS to "НАСТРОЙКИ"
+                AppTab.SETTINGS to "STUDIO"
             )
 
             tabs.forEach { (tab, label) ->
@@ -866,6 +910,9 @@ fun SearchScreen(
 @Composable
 fun LibraryScreen(
     tracks: List<Track>,
+    favoriteTracks: List<Track>,
+    uploadingTrackUri: String?,
+    onUploadTrack: (Track) -> Unit,
     remoteTracks: List<Track>,
     remoteLoading: Boolean,
     remoteError: String?,
@@ -885,8 +932,25 @@ fun LibraryScreen(
         Spacer(Modifier.height(12.dp))
         Text("Треков на телефоне: ${tracks.size}", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
         LazyColumn(modifier = Modifier.weight(1f)) {
+            if (favoriteTracks.isNotEmpty()) {
+                item {
+                    Text("★ ИЗБРАННОЕ", color = Green, fontSize = 11.sp, letterSpacing = 2.sp)
+                    Spacer(Modifier.height(6.dp))
+                }
+                itemsIndexed(favoriteTracks) { index, track ->
+                    TrackRow(track, index + 1, selectedTrack?.uri == track.uri) { onPlayTrack(track) }
+                }
+                item { Spacer(Modifier.height(14.dp)); Text("МОЯ МУЗЫКА", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp) }
+            }
             itemsIndexed(tracks) { index, track ->
-                TrackRow(track, index + 1, selectedTrack?.uri == track.uri) { onPlayTrack(track) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        TrackRow(track, index + 1, selectedTrack?.uri == track.uri) { onPlayTrack(track) }
+                    }
+                    TextButton(onClick = { onUploadTrack(track) }, enabled = uploadingTrackUri != track.uri.toString()) {
+                        Text(if (uploadingTrackUri == track.uri.toString()) "…" else "↑ CLOUD", color = Green, fontSize = 9.sp)
+                    }
+                }
             }
             item {
                 Spacer(Modifier.height(18.dp))
@@ -1473,9 +1537,9 @@ fun FullPlayerScreen(
                 Triple(AppTab.HOME, "HOME", Icons.Filled.Home),
                 Triple(AppTab.SEARCH, "SEARCH", Icons.Filled.Search),
                 Triple(AppTab.LIBRARY, "LIBRARY", Icons.Filled.LibraryMusic),
-                Triple(AppTab.PRESETS, "PRESETS", Icons.Filled.Tune),
+                Triple(AppTab.PRESETS, "AUDIO", Icons.Filled.Tune),
                 Triple(AppTab.VISUAL, "VISUAL", Icons.Filled.GraphicEq),
-                Triple(AppTab.SETTINGS, "SETTINGS", Icons.Filled.Settings)
+                Triple(AppTab.SETTINGS, "STUDIO", Icons.Filled.Settings)
             ).forEach { (tab, label, icon) ->
                 Column(
                     modifier = Modifier.weight(1f).fillMaxHeight().clickable { onNavigate(tab) },
