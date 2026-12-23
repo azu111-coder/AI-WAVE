@@ -55,6 +55,7 @@ private val Black = Color(0xFF000000)
 private val White = Color(0xFFFFFFFF)
 private val Panel = Color(0xFF151515)
 private val MidGray = Color(0xFF888888)
+private val Green = Color(0xFF39F58A)
 private val BorderGray = Color(0xFF333333)
 
 data class Track(
