@@ -8,7 +8,7 @@ android {
     namespace = "com.aiwave.app"
     compileSdk = 35
 
-    defaultConfig {
+    buildFeatures {\n        compose = true\n        buildConfig = true\n    }\n\n    defaultConfig {\n        buildConfigField("String", "SUPABASE_URL", "\\"https://czapaetcunoiqjeoiobl.supabase.co\\"")\n        buildConfigField("String", "SUPABASE_ANON_KEY", "\\"sb_publishable_Wjdx7gJkYStGvAFS-DpLgg_5Ea5DxXs\\"")
         applicationId = "com.aiwave.app"
         minSdk = 23
         targetSdk = 35
