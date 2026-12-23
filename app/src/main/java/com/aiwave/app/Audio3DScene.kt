@@ -1,12 +1,17 @@
 package com.aiwave.app
 
 import android.content.Context
-import android.graphics.SurfaceTexture
 import android.media.audiofx.Visualizer
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import java.nio.ByteBuffer
@@ -20,8 +25,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Lightweight real-time OpenGL ES 2.0 headphone scene.
- * Geometry is rendered as lit 3D meshes; FFT energy drives scale, light and particles.
+ * Minimal real-time OpenGL ES 2.0 iWΛY identity scene.
+ * A dimensional audio-reactive core replaces the old headphone silhouette.
  */
 @Composable
 fun Audio3DScene(
@@ -29,23 +34,32 @@ fun Audio3DScene(
     audioSessionId: Int,
     isPlaying: Boolean
 ) {
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            HeadphoneGLView(context).apply {
-                setAudioSession(audioSessionId)
-                setPlayback(isPlaying)
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                IdentityGLView(context).apply {
+                    setAudioSession(audioSessionId)
+                    setPlayback(isPlaying)
+                }
+            },
+            update = { view ->
+                view.setAudioSession(audioSessionId)
+                view.setPlayback(isPlaying)
             }
-        },
-        update = { view ->
-            view.setAudioSession(audioSessionId)
-            view.setPlayback(isPlaying)
-        }
-    )
+        )
+        Text(
+            text = "iWΛY",
+            color = androidx.compose.ui.graphics.Color(0xFFF4FFF9),
+            fontSize = 34.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 3.sp
+        )
+    }
 }
 
-private class HeadphoneGLView(context: Context) : GLSurfaceView(context) {
-    private val scene = HeadphoneRenderer()
+private class IdentityGLView(context: Context) : GLSurfaceView(context) {
+    private val scene = IdentityRenderer()
     @Volatile private var currentSessionId = 0
     init {
         setEGLContextClientVersion(2)
@@ -66,7 +80,7 @@ private class HeadphoneGLView(context: Context) : GLSurfaceView(context) {
     }
 }
 
-private class HeadphoneRenderer : GLSurfaceView.Renderer {
+private class IdentityRenderer : GLSurfaceView.Renderer {
     @Volatile var playing = false
     @Volatile private var bass = 0f
     @Volatile private var treble = 0f
@@ -77,9 +91,7 @@ private class HeadphoneRenderer : GLSurfaceView.Renderer {
     private var view = FloatArray(16)
     private var projection = FloatArray(16)
     private var angle = 0f
-    private lateinit var band: Mesh
-    private lateinit var cup: Mesh
-    private lateinit var innerCup: Mesh
+    private lateinit var core: Mesh
     private lateinit var halo: Mesh
     private lateinit var particles: FloatBuffer
     private var particleCount = 100
@@ -90,9 +102,7 @@ private class HeadphoneRenderer : GLSurfaceView.Renderer {
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         program = createProgram(VERTEX, FRAGMENT)
-        band = tubeMesh()
-        cup = sphereMesh(0.43f, 0.62f, 0.25f, 28, 22)
-        innerCup = sphereMesh(0.31f, 0.48f, 0.20f, 28, 22)
+        core = sphereMesh(0.78f, 0.78f, 0.48f, 48, 36)
         halo = ringMesh()
         val p = FloatArray(particleCount * 3)
         for (i in 0 until particleCount) {
@@ -116,12 +126,9 @@ private class HeadphoneRenderer : GLSurfaceView.Renderer {
         Matrix.setLookAtM(view, 0, 0f, 0f, 5.3f, 0f, 0f, 0f, 0f, 1f, 0f)
         GLES20.glUseProgram(program)
         val energy = (bass * 0.65f + treble * 0.35f).coerceIn(0f, 1f)
-        drawMesh(halo, 0f, 0f, -0.9f, 1.45f + energy * 0.12f, angle * 0.35f, 0.10f, 0.48f, 0.34f, 0.48f + energy * 0.25f)
-        drawMesh(band, 0f, 0.10f, 0f, 1f + energy * 0.025f, sin(angle) * 3f, 0.52f, 0.66f, 0.72f, 1f)
-        drawMesh(cup, -0.77f, -0.10f, 0.10f, 1f + bass * 0.10f, -8f + sin(angle) * 2f, 0.18f, 0.28f, 0.31f, 1f)
-        drawMesh(cup, 0.77f, -0.10f, -0.02f, 1f + bass * 0.10f, 8f + sin(angle) * 2f, 0.20f, 0.32f, 0.35f, 1f)
-        drawMesh(innerCup, -0.77f, -0.10f, 0.31f, 1f, -8f, 0.035f, 0.10f, 0.09f, 1f)
-        drawMesh(innerCup, 0.77f, -0.10f, 0.19f, 1f, 8f, 0.035f, 0.10f, 0.09f, 1f)
+        drawMesh(halo, 0f, 0f, -0.75f, 1.48f + energy * 0.20f, angle * 0.28f, 0.04f, 0.78f, 0.42f, 0.75f + energy * 0.35f)
+        drawMesh(halo, 0f, 0f, -0.82f, 1.18f + energy * 0.16f, -angle * 0.42f, 0.08f, 0.34f, 0.24f, 0.52f + energy * 0.25f)
+        drawMesh(core, 0f, 0f, 0.05f, 1f + bass * 0.13f, angle * 18f, 0.035f, 0.20f, 0.15f, 1.05f + energy * 0.65f)
         drawParticles(energy)
     }
 
