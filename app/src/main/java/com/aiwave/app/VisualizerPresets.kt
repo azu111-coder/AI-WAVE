@@ -50,7 +50,7 @@ enum class VisualizerMode(
         fun fromName(name: String): VisualizerMode {
             return entries.firstOrNull {
                 it.name == name
-            } ?: DUAL_VU
+            } ?: TUNNEL_3D
         }
     }
 }
@@ -59,7 +59,7 @@ object VisualizerPresets {
 
     val allModes = VisualizerMode.entries
 
-    val defaultMode = VisualizerMode.DUAL_VU
+    val defaultMode = VisualizerMode.TUNNEL_3D
 
     fun next(mode: VisualizerMode): VisualizerMode {
         val index = allModes.indexOf(mode)
