@@ -1,6 +1,8 @@
-
 package com.aiwave.app.visualizer
 
+import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -8,14 +10,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.platform.LocalView
-import android.view.View
-import androidx.compose.ui.graphics.graphicsLayer
 
 @Composable
 fun ShowModeScreen(
@@ -24,138 +24,61 @@ fun ShowModeScreen(
     trackTitle: String,
     isPlaying: Boolean,
     onPlayPause: () -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    sessionId: Int
 ) {
-    var controlsVisible by remember {
-        mutableStateOf(true)
-    }
-
-    var dragAmount by remember {
-        mutableFloatStateOf(0f)
-    }
-
+    var controlsVisible by remember { mutableStateOf(true) }
+    var dragAmount by remember { mutableFloatStateOf(0f) }
     val view = LocalView.current
 
     DisposableEffect(Unit) {
         val window = (view.context as? android.app.Activity)?.window
-
-        window?.decorView?.systemUiVisibility =
-            (
-                View.SYSTEM_UI_FLAG_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                )
-
-        onDispose {
-            window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
-        }
+        window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        onDispose { window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE }
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                clip = true
-            }
+        Modifier.fillMaxSize().background(Color(0xFF020504)).graphicsLayer { clip = true }
             .pointerInput(selectedMode) {
                 detectHorizontalDragGestures(
-                    onHorizontalDrag = { _, amount ->
-                        dragAmount += amount
-                    },
+                    onHorizontalDrag = { _, amount -> dragAmount += amount },
                     onDragEnd = {
-                        if (dragAmount < -70f) {
-                            onModeSelected(
-                                VisualizerPresets.next(selectedMode)
-                            )
-                        } else if (dragAmount > 70f) {
-                            onModeSelected(
-                                VisualizerPresets.previous(selectedMode)
-                            )
-                        }
-
+                        if (dragAmount < -65f) onModeSelected(VisualizerPresets.next(selectedMode))
+                        else if (dragAmount > 65f) onModeSelected(VisualizerPresets.previous(selectedMode))
                         dragAmount = 0f
                     }
                 )
-            }
-            .clickable {
-                controlsVisible = !controlsVisible
-            }
+            }.clickable { controlsVisible = !controlsVisible }
     ) {
-
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            VisualizerPreview(selectedMode)
-        }
-
+        AudioVisualizer(selectedMode, sessionId, Modifier.fillMaxSize())
         if (controlsVisible) {
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(24.dp)
+            Row(
+                Modifier.align(Alignment.TopStart).fillMaxWidth().padding(22.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "iWay SHOW MODE",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = selectedMode.title,
-                    color = Color(0xFF35E879),
-                    fontSize = 12.sp
-                )
+                Column {
+                    Text("iWΛY / SHOW MODE", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                    Text(selectedMode.title, color = Color(0xFF39F58A), fontSize = 10.sp, letterSpacing = 2.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("HIDE", color = Color(0xFF9AA79F), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-
             Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(24.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Color(0xCC050907)).padding(horizontal = 24.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = trackTitle,
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(Modifier.height(18.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(30.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isPlaying) "PAUSE" else "PLAY",
-                        color = Color(0xFF35E879),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable {
-                            onPlayPause()
-                        }
-                    )
-
-                    Text(
-                        text = "EXIT",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        modifier = Modifier.clickable {
-                            onExit()
-                        }
-                    )
+                Text(trackTitle, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(34.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (isPlaying) "Ⅱ  PAUSE" else "▶  PLAY", color = Color(0xFF39F58A), fontSize = 15.sp, fontWeight = FontWeight.Black,
+                        modifier = Modifier.clickable { onPlayPause() })
+                    Text("EXIT", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onExit() })
                 }
-
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    text = "SWIPE LEFT / RIGHT TO CHANGE VISUAL",
-                    color = Color.Gray,
-                    fontSize = 9.sp
-                )
+                Spacer(Modifier.height(8.dp))
+                Text("SWIPE TO CHANGE VISUAL  ·  TAP TO HIDE CONTROLS", color = Color(0xFF7F8D84), fontSize = 8.sp, letterSpacing = 1.sp)
             }
         }
     }
