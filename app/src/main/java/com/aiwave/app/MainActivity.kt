@@ -1392,6 +1392,7 @@ fun FullPlayerScreen(
                 Triple(AppTab.SEARCH, "SEARCH", Icons.Filled.Search),
                 Triple(AppTab.LIBRARY, "LIBRARY", Icons.Filled.LibraryMusic),
                 Triple(AppTab.PRESETS, "PRESETS", Icons.Filled.Tune),
+                Triple(AppTab.VISUAL, "VISUAL", Icons.Filled.GraphicEq),
                 Triple(AppTab.SETTINGS, "SETTINGS", Icons.Filled.Settings)
             ).forEach { (tab, label, icon) ->
                 Column(
@@ -1403,13 +1404,13 @@ fun FullPlayerScreen(
                         imageVector = icon,
                         contentDescription = label,
                         tint = design.accent.copy(alpha = if (selectedTab == tab) design.iconAlpha else design.iconAlpha * 0.55f),
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
                         label,
                         color = design.accent.copy(alpha = if (selectedTab == tab) design.iconAlpha else design.iconAlpha * 0.55f),
-                        fontSize = 8.sp,
+                        fontSize = 7.sp,
                         letterSpacing = 1.sp
                     )
                 }
