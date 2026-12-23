@@ -1144,7 +1144,8 @@ fun FullPlayerScreen(
                 "iWΛY",
                 color = White,
                 fontSize = 22.sp,
-                fontWeight = FontWeight.Black
+                fontWeight = FontWeight.Normal,
+                fontFamily = PixelFont
             )
 
             Spacer(Modifier.weight(1f))
@@ -1251,6 +1252,8 @@ fun FullPlayerScreen(
             "MUSIC YOUR WAY_",
             color = MidGray,
             fontSize = 10.sp,
+            fontFamily = PixelFont,
+            fontWeight = FontWeight.Normal,
             letterSpacing = 4.sp
         )
 
