@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.aiwave.app.visualizer.AudioCaptureManager
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ln
 import kotlin.math.sqrt
@@ -52,20 +53,14 @@ fun AudioVisualizer(
     }
 
     DisposableEffect(sessionId, permissionGranted) {
-        val engine = VisualizerEngine()
-        captureActive = if (permissionGranted && sessionId > 0) {
-            engine.start(sessionId, object : VisualizerEngine.Listener {
-                override fun onAudioData(waveform: ByteArray?, fft: ByteArray?) {
-                    if (fft == null || fft.size < 8) return
-                    glViewRef.get()?.setAudioLevels(fftToLogBands(fft))
-                }
+        val subscription = if (permissionGranted && sessionId > 0) {
+            AudioCaptureManager.subscribe(sessionId, AudioCaptureManager.Listener { _, fft ->
+                if (fft != null && fft.size >= 8) glViewRef.get()?.setAudioLevels(fftToLogBands(fft))
             })
-        } else {
-            false
-        }
-
+        } else null
+        captureActive = subscription != null
         onDispose {
-            engine.stop()
+            subscription?.let(AudioCaptureManager::unsubscribe)
             captureActive = false
         }
     }
