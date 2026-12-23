@@ -339,7 +339,7 @@ fun iWayApp(incomingUri: Uri?) {
             modifier = Modifier.fillMaxSize(),
             color = Color(playerDesign.backgroundColor)
         ) {
-
+            CompositionLocalProvider(LocalPlayerDesign provides playerDesign) {
             when {
                 showShowMode && selectedTrack != null -> {
                     ShowModeScreen(
@@ -403,6 +403,7 @@ fun iWayApp(incomingUri: Uri?) {
                         }
                     )
                 }
+            }
             }
         }
     }
@@ -539,18 +540,19 @@ fun ScreenTitle(
     title: String,
     subtitle: String
 ) {
+    val design = LocalPlayerDesign.current
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             text = title,
-            color = White,
-            fontSize = 27.sp,
+            color = design.accent,
+            fontSize = (27 * design.textScale).sp,
             fontWeight = FontWeight.Black,
             letterSpacing = 2.sp
         )
         Text(
             text = subtitle,
-            color = MidGray,
-            fontSize = 10.sp,
+            color = design.accent.copy(alpha = 0.62f),
+            fontSize = (10 * design.textScale).sp,
             letterSpacing = 3.sp
         )
     }
@@ -569,7 +571,7 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Black)
+            .background(LocalPlayerDesign.current.background)
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(28.dp))
@@ -596,8 +598,8 @@ fun HomeScreen(
             Button(
                 onClick = onAddTrack,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = White,
-                    contentColor = Black
+                    containerColor = design.accent,
+                    contentColor = design.background
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
@@ -1012,12 +1014,13 @@ fun MiniPlayer(
     onPlayPause: () -> Unit,
     onClick: () -> Unit
 ) {
+    val design = LocalPlayerDesign.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 7.dp)
             .clip(RoundedCornerShape(9.dp))
-            .background(Panel)
+            .background(design.panel)
             .clickable { onClick() }
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1135,6 +1138,7 @@ fun FullPlayerScreen(
     onPrevious: () -> Unit,
     onSeek: (Long) -> Unit
 ) {
+    val design = LocalPlayerDesign.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1239,7 +1243,7 @@ fun FullPlayerScreen(
 
             Button(
                 onClick = onPlayPause,
-                modifier = Modifier.size(72.dp),
+                modifier = Modifier.size((72 * design.controlScale).dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = White,
