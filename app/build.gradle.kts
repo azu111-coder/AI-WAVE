@@ -51,3 +51,33 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+
+// Bundle the open-source Pixelify Sans font locally (Latin + Cyrillic).
+// Pinning the upstream commit keeps CI builds reproducible.
+val pixelifyFontFile = layout.projectDirectory.file("src/main/res/font/pixelify_sans.ttf").asFile
+val pixelifyLicenseFile = layout.projectDirectory.file("src/main/assets/licenses/PixelifySans-OFL.txt").asFile
+
+val downloadPixelifyFont by tasks.registering {
+    outputs.files(pixelifyFontFile, pixelifyLicenseFile)
+    doLast {
+        if (!pixelifyFontFile.exists()) {
+            pixelifyFontFile.parentFile.mkdirs()
+            java.net.URL("https://raw.githubusercontent.com/google/fonts/39df74aba80df8157546034b878e8be1eb565ced/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf")
+                .openStream().use { input ->
+                    pixelifyFontFile.outputStream().use { output -> input.copyTo(output) }
+                }
+        }
+        if (!pixelifyLicenseFile.exists()) {
+            pixelifyLicenseFile.parentFile.mkdirs()
+            java.net.URL("https://raw.githubusercontent.com/google/fonts/39df74aba80df8157546034b878e8be1eb565ced/ofl/pixelifysans/OFL.txt")
+                .openStream().use { input ->
+                    pixelifyLicenseFile.outputStream().use { output -> input.copyTo(output) }
+                }
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(downloadPixelifyFont)
+}
