@@ -1,78 +1,36 @@
-
 package com.aiwave.app.visualizer
 
 enum class VisualizerMode(
     val title: String,
     val description: String
 ) {
-    OFF(
-        "OFF",
-        "Visualizer disabled"
-    ),
-
-    DUAL_VU(
-        "DUAL VU",
-        "Retro stereo level meters"
-    ),
-
-    WAVE(
-        "WAVE",
-        "Classic audio waveform"
-    ),
-
-    SPECTRUM(
-        "SPECTRUM",
-        "Frequency analyzer"
-    ),
-
-    VINYL(
-        "VINYL",
-        "Spinning vinyl record"
-    ),
-
-    PARTICLES(
-        "PARTICLES",
-        "Animated audio particles"
-    ),
-
-    MATRIX(
-        "MATRIX",
-        "Digital matrix effect"
-    ),
-
-    TUNNEL_3D("3D TUNNEL", "Infinite perspective tunnel with reactive light geometry"),
-    LIQUID_3D("LIQUID 3D", "Volumetric audio-reactive wave surface"),
-    GALAXY_3D("PARTICLE UNIVERSE", "Deep spiral galaxy with thousands of particles"),
-    DIGITAL_WORLD("DIGITAL WORLD", "Three-dimensional reactive wireframe landscape"),
-    ORBITAL_3D("ORBITAL 3D", "Rotating luminous three-dimensional rings");
+    OFF("OFF", "Visualizer disabled"),
+    SPECTRUM_BARS("SPECTRUM BARS", "Classic frequency bars with peak hold"),
+    SPECTRUM_RINGS("SPECTRUM RINGS", "Concentric audio-reactive spectrum rings"),
+    AURORA("AURORA", "Soft flowing light curtains driven by music"),
+    LIQUID_WAVE("LIQUID WAVE", "Fluid layered waveforms"),
+    RIBBON_WAVES("RIBBON WAVES", "Interwoven luminous audio ribbons"),
+    CIRCLE_EQ("CIRCLE EQ", "Radial circular equalizer"),
+    DANCER_SPECTRUM("DANCER SPECTRUM", "Mirrored dancing spectrum columns"),
+    MAGMA_FLOW("MAGMA FLOW", "Glowing particles and molten flowing lines");
 
     companion object {
-        fun fromName(name: String): VisualizerMode {
-            return entries.firstOrNull {
-                it.name == name
-            } ?: TUNNEL_3D
-        }
+        fun fromName(name: String): VisualizerMode =
+            entries.firstOrNull { it.name == name } ?: AURORA
     }
 }
 
 object VisualizerPresets {
-
     val allModes = VisualizerMode.entries
-
-    val defaultMode = VisualizerMode.TUNNEL_3D
+    val defaultMode = VisualizerMode.AURORA
 
     fun next(mode: VisualizerMode): VisualizerMode {
-        val index = allModes.indexOf(mode)
-        return allModes[
-            (index + 1) % allModes.size
-        ]
+        val index = allModes.indexOf(mode).coerceAtLeast(0)
+        return allModes[(index + 1) % allModes.size]
     }
 
     fun previous(mode: VisualizerMode): VisualizerMode {
-        val index = allModes.indexOf(mode)
-
-        return allModes[
-            (index - 1 + allModes.size) % allModes.size
-        ]
+        val index = allModes.indexOf(mode).coerceAtLeast(0)
+        return allModes[(index - 1 + allModes.size) % allModes.size]
     }
 }
