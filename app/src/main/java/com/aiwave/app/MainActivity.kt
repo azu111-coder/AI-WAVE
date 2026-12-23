@@ -136,6 +136,7 @@ fun iWayApp(incomingUri: Uri?) {
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var audioSessionId by remember { mutableIntStateOf(0) }
     var selectedPreset by remember { mutableStateOf("NORMAL") }
+    val scope = rememberCoroutineScope()
     val playerPrefs = remember { context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE) }
     var shuffleEnabled by remember { mutableStateOf(playerPrefs.getBoolean("shuffle", false)) }
     var repeatMode by remember { mutableIntStateOf(playerPrefs.getInt("repeat_mode", Player.REPEAT_MODE_OFF)) }
@@ -184,7 +185,6 @@ fun iWayApp(incomingUri: Uri?) {
     val remoteTracks = remember { mutableStateListOf<Track>() }
     var remoteLoading by remember { mutableStateOf(false) }
     var remoteError by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
 
     fun refreshRemoteTracks() {
         scope.launch {
