@@ -34,15 +34,15 @@ fun VisualizerScreen(
         modifier = modifier.fillMaxSize().background(Black).padding(horizontal = 18.dp)
     ) {
         Spacer(Modifier.height(24.dp))
-        Text("VISUAL LAB", color = White, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
-        Text("REAL-TIME AUDIO VISUALS", color = Green, fontSize = 10.sp, letterSpacing = 3.sp)
+        Text("ВИЗУАЛЬНАЯ СТУДИЯ", color = White, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+        Text("ВИЗУАЛИЗАЦИЯ В РЕАЛЬНОМ ВРЕМЕНИ", color = Green, fontSize = 10.sp, letterSpacing = 3.sp)
         Spacer(Modifier.height(18.dp))
         Box(
             Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(20.dp))
                 .background(Panel)
         ) {
             AudioVisualizer(selectedMode, sessionId, Modifier.fillMaxSize())
-            Text("LIVE / ${selectedMode.title}", Modifier.align(Alignment.TopStart).padding(14.dp), color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("СЕЙЧАС / ${selectedMode.title}", Modifier.align(Alignment.TopStart).padding(14.dp), color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         }
         Spacer(Modifier.height(12.dp))
         Box(
@@ -50,10 +50,10 @@ fun VisualizerScreen(
                 .clickable { onOpenShowMode() }.padding(vertical = 15.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text("OPEN FULLSCREEN SHOW  ↗", color = Black, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+            Text("ОТКРЫТЬ ПОЛНОЭКРАННЫЙ РЕЖИМ ↗", color = Black, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
         }
         Spacer(Modifier.height(22.dp))
-        Text("CHOOSE YOUR VISUAL", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Text("ВЫБЕРИ ВИЗУАЛИЗАЦИЮ", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Spacer(Modifier.height(10.dp))
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
