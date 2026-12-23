@@ -1220,12 +1220,21 @@ fun FullPlayerScreen(
                 .clip(RoundedCornerShape((design.cornerRadius + 8f).dp))
                 .background(Color(0xFF050607))
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.iway_headphones_placeholder),
-                contentDescription = "iWay headphones artwork",
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = design.artworkAlpha },
-                contentScale = ContentScale.Crop
-            )
+            if (embeddedArtwork != null) {
+                Image(
+                    bitmap = embeddedArtwork!!.asImageBitmap(),
+                    contentDescription = "Album artwork",
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = design.artworkAlpha },
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = R.drawable.iway_headphones_placeholder),
+                    contentDescription = "iWay headphone artwork",
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = design.artworkAlpha },
+                    contentScale = ContentScale.Crop
+                )
+            }
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
