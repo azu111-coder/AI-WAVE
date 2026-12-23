@@ -384,7 +384,8 @@ fun iWayApp(incomingUri: Uri?) {
                         onPrevious = { playPrevious() },
                         onSeek = { controller?.seekTo(it) },
                         selectedTab = selectedTab,
-                        onNavigate = { tab -> selectedTab = tab; showFullPlayer = false }
+                        onNavigate = { tab -> selectedTab = tab; showFullPlayer = false },
+                        audioSessionId = audioSessionId
                     )
                 }
 
@@ -1160,7 +1161,8 @@ fun FullPlayerScreen(
     onPrevious: () -> Unit,
     onSeek: (Long) -> Unit,
     selectedTab: AppTab,
-    onNavigate: (AppTab) -> Unit
+    onNavigate: (AppTab) -> Unit,
+    audioSessionId: Int
 ) {
     val design = LocalPlayerDesign.current
     val context = LocalContext.current
@@ -1220,29 +1222,27 @@ fun FullPlayerScreen(
                 .clip(RoundedCornerShape((design.cornerRadius + 8f).dp))
                 .background(Color(0xFF050607))
         ) {
-            if (embeddedArtwork != null) {
-                Image(
-                    bitmap = embeddedArtwork!!.asImageBitmap(),
-                    contentDescription = "Album artwork",
-                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = design.artworkAlpha },
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Image(
-                    painter = painterResource(id = R.drawable.iway_headphones_placeholder),
-                    contentDescription = "iWay headphone artwork",
-                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = design.artworkAlpha },
-                    contentScale = ContentScale.Crop
-                )
-            }
+            Audio3DScene(
+                modifier = Modifier.fillMaxSize(),
+                audioSessionId = audioSessionId,
+                isPlaying = isPlaying
+            )
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.04f),
+                        0f to Color.Black.copy(alpha = 0.02f),
                         0.62f to Color.Black.copy(alpha = 0.10f),
-                        1f to Color.Black.copy(alpha = 0.58f)
+                        1f to Color.Black.copy(alpha = 0.62f)
                     )
                 )
+            )
+            Text(
+                "iWAY / SPATIAL AUDIO",
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 9.sp,
+                letterSpacing = 3.sp,
+                fontFamily = PixelFont,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
             )
             Text(
                 "MUSIC YOUR WAY_",
