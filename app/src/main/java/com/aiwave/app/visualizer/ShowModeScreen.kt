@@ -58,11 +58,11 @@ fun ShowModeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("iWΛY / SHOW MODE", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                    Text("iWΛY / РЕЖИМ ШОУ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                     Text(selectedMode.title, color = Color(0xFF39F58A), fontSize = 10.sp, letterSpacing = 2.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("HIDE", color = Color(0xFF9AA79F), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("СКРЫТЬ", color = Color(0xFF9AA79F), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -72,13 +72,13 @@ fun ShowModeScreen(
                 Text(trackTitle, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(34.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (isPlaying) "Ⅱ  PAUSE" else "▶  PLAY", color = Color(0xFF39F58A), fontSize = 15.sp, fontWeight = FontWeight.Black,
+                    Text(if (isPlaying) "Ⅱ  ПАУЗА" else "▶  ИГРАТЬ", color = Color(0xFF39F58A), fontSize = 15.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.clickable { onPlayPause() })
-                    Text("EXIT", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    Text("ВЫХОД", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { onExit() })
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("SWIPE TO CHANGE VISUAL  ·  TAP TO HIDE CONTROLS", color = Color(0xFF7F8D84), fontSize = 8.sp, letterSpacing = 1.sp)
+                Text("СВАЙП — СМЕНИТЬ ВИЗУАЛИЗАЦИЮ · КАСАНИЕ — СКРЫТЬ КНОПКИ", color = Color(0xFF7F8D84), fontSize = 8.sp, letterSpacing = 1.sp)
             }
         }
     }
