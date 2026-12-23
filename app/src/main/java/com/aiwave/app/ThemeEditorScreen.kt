@@ -160,6 +160,15 @@ fun ThemeEditorScreen(
             ValueSlider("ЭЛЕМЕНТЫ УПРАВЛЕНИЯ", design.controlAlpha, 0.1f, 1f, "${(design.controlAlpha * 100).toInt()}%", ink, design.accent) {
                 onDesignChange(design.copy(controlAlpha = it))
             }
+            ValueSlider("ЗНАЧКИ КНОПОК", design.iconAlpha, 0.1f, 1f, "${(design.iconAlpha * 100).toInt()}%", ink, design.accent) {
+                onDesignChange(design.copy(iconAlpha = it))
+            }
+            ValueSlider("ФОН КНОПОК", design.buttonAlpha, 0f, 1f, "${(design.buttonAlpha * 100).toInt()}%", ink, design.accent) {
+                onDesignChange(design.copy(buttonAlpha = it))
+            }
+            ValueSlider("ПОЛОСКА ВОСПРОИЗВЕДЕНИЯ", design.progressAlpha, 0.1f, 1f, "${(design.progressAlpha * 100).toInt()}%", ink, design.accent) {
+                onDesignChange(design.copy(progressAlpha = it))
+            }
         }
 
         Text("ФОТОФОНЫ, СВОБОДНОЕ РАСПОЛОЖЕНИЕ ЭЛЕМЕНТОВ И ОБМЕН ТЕМАМИ — В СЛЕДУЮЩИХ ОБНОВЛЕНИЯХ.", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
