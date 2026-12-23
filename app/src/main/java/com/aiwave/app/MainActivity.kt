@@ -1376,6 +1376,53 @@ fun FullPlayerScreen(
                 audioSessionId = audioSessionId,
                 isPlaying = isPlaying
             )
+            // Circular track progress: a separate Compose layer, independent
+            // from the audio visualizer lifecycle.
+            Canvas(Modifier.fillMaxSize()) {
+                val diameter = size.minDimension * 0.86f
+                val stroke = 3.2.dp.toPx()
+                val arcSize = Size(diameter, diameter)
+                val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+                val radius = diameter / 2f
+                drawArc(
+                    color = design.accent.copy(alpha = 0.13f),
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+                if (progress > 0f) {
+                    drawArc(
+                        color = design.accent.copy(alpha = 0.16f),
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = 13.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = design.accent.copy(alpha = 0.48f),
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = design.accent.copy(alpha = 0.98f),
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                    )
+                }
+            }
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
