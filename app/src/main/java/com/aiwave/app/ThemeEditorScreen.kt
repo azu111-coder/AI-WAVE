@@ -25,7 +25,7 @@ fun ThemeEditorScreen(
 ) {
     val backgrounds = listOf(0xFF000000, 0xFF101820, 0xFF171321, 0xFF20130F, 0xFFF2F2F2, 0xFFE7E0D5, 0xFF14251F)
     val accents = listOf(0xFFFFFFFF, 0xFF39F58A, 0xFF00D9FF, 0xFFFF4FD8, 0xFFFFB84D, 0xFFFF5555, 0xFFB69CFF, 0xFF171717)
-    val ink = if (design.backgroundColor == 0xFFF2F2F2L || design.backgroundColor == 0xFFE7E0D5L) Color(0xFF171717) else Color.White
+    val ink = if (design.backgroundColor == 0xFFF2F2F2L || design.backgroundColor == 0xFFF2F3F5L || design.backgroundColor == 0xFFE7E0D5L) Color(0xFF171717) else Color.White
     val muted = ink.copy(alpha = 0.58f)
 
     Column(
