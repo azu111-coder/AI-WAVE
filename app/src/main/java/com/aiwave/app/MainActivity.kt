@@ -97,6 +97,12 @@ fun iWayApp(incomingUri: Uri?) {
 
     val context = androidx.compose.ui.platform.LocalContext.current
 
+    var playerDesign by remember { mutableStateOf(PlayerDesignSettings.load(context)) }
+    fun updatePlayerDesign(next: PlayerDesign) {
+        playerDesign = next
+        PlayerDesignSettings.save(context, next)
+    }
+
     val tracks = remember { mutableStateListOf<Track>() }
 
     var selectedTrack by remember { mutableStateOf<Track?>(null) }
@@ -321,8 +327,8 @@ fun iWayApp(incomingUri: Uri?) {
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = White,
-            onPrimary = Black,
+            primary = Color(playerDesign.accentColor),
+            onPrimary = Color(playerDesign.backgroundColor),
             background = Black,
             surface = Panel,
             onBackground = White,
@@ -331,7 +337,7 @@ fun iWayApp(incomingUri: Uri?) {
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Black
+            color = Color(playerDesign.backgroundColor)
         ) {
 
             when {
@@ -364,6 +370,9 @@ fun iWayApp(incomingUri: Uri?) {
                 else -> {
                     MainNavigation(
                         selectedTab = selectedTab,
+                        playerDesign = playerDesign,
+                        onPlayerDesignChange = { updatePlayerDesign(it) },
+                        onResetPlayerDesign = { updatePlayerDesign(PlayerDesignSettings.defaults(context)) },
                         sessionId = audioSessionId,
                         selectedPreset = selectedPreset,
                         equalizerBands = equalizerBands,
@@ -402,6 +411,9 @@ fun iWayApp(incomingUri: Uri?) {
 @Composable
 fun MainNavigation(
     selectedTab: AppTab,
+    playerDesign: PlayerDesign,
+    onPlayerDesignChange: (PlayerDesign) -> Unit,
+    onResetPlayerDesign: () -> Unit,
     sessionId: Int,
     selectedPreset: String,
     equalizerBands: List<EqualizerBand>,
@@ -428,7 +440,7 @@ fun MainNavigation(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Black)
+            .background(playerDesign.background)
     ) {
         Box(modifier = Modifier.weight(1f)) {
             when (selectedTab) {
@@ -462,7 +474,7 @@ fun MainNavigation(
     sessionId = sessionId
 )
 
-                AppTab.SETTINGS -> SettingsScreen()
+                AppTab.SETTINGS -> ThemeEditorScreen(playerDesign, onPlayerDesignChange, onResetPlayerDesign)
             }
         }
 
@@ -476,8 +488,8 @@ fun MainNavigation(
         }
 
         NavigationBar(
-            containerColor = Black,
-            contentColor = White
+            containerColor = playerDesign.background,
+            contentColor = Color(playerDesign.accentColor)
         ) {
             val tabs = listOf(
                 AppTab.HOME to "HOME",
