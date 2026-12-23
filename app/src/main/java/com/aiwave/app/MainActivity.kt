@@ -208,7 +208,11 @@ fun iWayApp(incomingUri: Uri?) {
             runCatching { SupabaseStorage.uploadAudioTrack(context, track) }
                 .onSuccess { fileName ->
                     Toast.makeText(context, "Загружено в iWay Cloud: $fileName", Toast.LENGTH_LONG).show()
-                    refreshRemoteTracks()
+                    remoteLoading = true
+                    runCatching { SupabaseStorage.listAudioTracks() }
+                        .onSuccess { remoteTracks.clear(); remoteTracks.addAll(it) }
+                        .onFailure { remoteError = it.message ?: "Не удалось обновить облако" }
+                    remoteLoading = false
                 }
                 .onFailure { error ->
                     Toast.makeText(context, error.message ?: "Не удалось загрузить трек. Проверьте права Storage.", Toast.LENGTH_LONG).show()
