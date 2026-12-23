@@ -41,6 +41,7 @@ import com.aiwave.app.visualizer.VisualizerPresets
 import com.aiwave.app.visualizer.VisualizerScreen
 import com.aiwave.app.visualizer.VisualizerSettings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val Black = Color(0xFF000000)
 private val White = Color(0xFFFFFFFF)
@@ -94,6 +95,26 @@ fun iWayApp(incomingUri: Uri?) {
     var currentPosition by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
+    val remoteTracks = remember { mutableStateListOf<Track>() }
+    var remoteLoading by remember { mutableStateOf(false) }
+    var remoteError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun refreshRemoteTracks() {
+        scope.launch {
+            remoteLoading = true
+            remoteError = null
+            runCatching { SupabaseStorage.listAudioTracks() }
+                .onSuccess { result ->
+                    remoteTracks.clear()
+                    remoteTracks.addAll(result)
+                }
+                .onFailure { error ->
+                    remoteError = error.message ?: "Не удалось получить список музыки"
+                }
+            remoteLoading = false
+        }
+    }
 
     var selectedVisualMode by remember {
         mutableStateOf(VisualizerSettings.loadMode(context))
@@ -680,6 +701,10 @@ fun SearchScreen(
 @Composable
 fun LibraryScreen(
     tracks: List<Track>,
+    remoteTracks: List<Track>,
+    remoteLoading: Boolean,
+    remoteError: String?,
+    onRefreshRemote: () -> Unit,
     selectedTrack: Track?,
     onPlayTrack: (Track) -> Unit,
     onAddTrack: () -> Unit
@@ -691,44 +716,40 @@ fun LibraryScreen(
             .padding(20.dp)
     ) {
         Spacer(Modifier.height(25.dp))
-
-        ScreenTitle("LIBRARY", "ALL YOUR TRACKS")
-
+        ScreenTitle("LIBRARY", "LOCAL + iWAY CLOUD")
         Spacer(Modifier.height(12.dp))
-
-        Text(
-            "${tracks.size} TRACKS",
-            color = MidGray,
-            fontSize = 11.sp,
-            letterSpacing = 2.sp
-        )
-
-        Spacer(Modifier.height(15.dp))
-
-        LazyColumn(
-            modifier = Modifier.weight(1f)
-        ) {
+        Text("${tracks.size} LOCAL TRACKS", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
+        LazyColumn(modifier = Modifier.weight(1f)) {
             itemsIndexed(tracks) { index, track ->
-                TrackRow(
-                    track = track,
-                    number = index + 1,
-                    isSelected = selectedTrack?.uri == track.uri,
-                    onClick = { onPlayTrack(track) }
-                )
+                TrackRow(track, index + 1, selectedTrack?.uri == track.uri) { onPlayTrack(track) }
+            }
+            item {
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("iWAY CLOUD", color = White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                        Text("SUPABASE / MUSIC", color = MidGray, fontSize = 9.sp, letterSpacing = 2.sp)
+                    }
+                    TextButton(onClick = onRefreshRemote, enabled = !remoteLoading) {
+                        Text(if (remoteLoading) "LOADING…" else "↻ REFRESH", color = White)
+                    }
+                }
+                if (remoteError != null) {
+                    Text(remoteError, color = Color(0xFFFF7777), fontSize = 11.sp)
+                } else if (!remoteLoading && remoteTracks.isEmpty()) {
+                    Text("В облаке пока нет аудиофайлов", color = MidGray, fontSize = 11.sp)
+                }
+            }
+            itemsIndexed(remoteTracks) { index, track ->
+                TrackRow(track, index + 1, selectedTrack?.uri == track.uri) { onPlayTrack(track) }
             }
         }
-
         Button(
             onClick = onAddTrack,
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = White,
-                contentColor = Black
-            ),
+            colors = ButtonDefaults.buttonColors(containerColor = White, contentColor = Black),
             shape = RoundedCornerShape(8.dp)
-        ) {
-            Text("+ ADD MUSIC")
-        }
+        ) { Text("+ ADD LOCAL MUSIC") }
     }
 }
 @Composable
