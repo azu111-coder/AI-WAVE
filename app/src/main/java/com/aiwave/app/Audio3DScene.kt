@@ -93,8 +93,9 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
     private var angle = 0f
     private lateinit var core: Mesh
     private lateinit var halo: Mesh
+    private lateinit var rays: Mesh
     private lateinit var particles: FloatBuffer
-    private var particleCount = 100
+    private var particleCount = 160
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.008f, 0.014f, 0.018f, 1f)
@@ -102,8 +103,10 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         program = createProgram(VERTEX, FRAGMENT)
-        core = sphereMesh(0.78f, 0.78f, 0.48f, 48, 36)
+        // A true spherical core: equal X/Y/Z radii avoid the flattened look.
+        core = sphereMesh(0.84f, 0.84f, 0.84f, 56, 48)
         halo = ringMesh()
+        rays = radialRaysMesh(96)
         val p = FloatArray(particleCount * 3)
         for (i in 0 until particleCount) {
             val a = i * 2.39996f
@@ -125,12 +128,15 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
         angle += if (playing) 0.0025f + treble * 0.001f else 0.0007f
         Matrix.setLookAtM(view, 0, 0f, 0f, 5.3f, 0f, 0f, 0f, 0f, 1f, 0f)
         GLES20.glUseProgram(program)
-        val energy = (bass * 0.65f + treble * 0.35f).coerceIn(0f, 1f)
-        // Stronger, more dimensional beat response: the core breathes with
-        // bass while the two orbital halos flare with the full-spectrum energy.
+        // Until the safe PCM tap is reconnected, keep the scene visibly alive
+        // while music plays. Real spectrum values take priority when available.
+        val fallbackBeat = if (playing) ((sin(angle * 7.5f) + sin(angle * 12.2f) * 0.32f + 1.32f) / 2.64f).coerceIn(0f, 1f) else 0f
+        val energy = maxOf((bass * 0.65f + treble * 0.35f).coerceIn(0f, 1f), fallbackBeat * 0.72f)
+        // Radial light rays burst outward from the central iWΛY core.
+        drawMesh(rays, 0f, 0f, -0.48f, 1f + energy * 0.20f, -angle * 0.35f, 0.10f, 0.98f, 0.52f, 0.72f + energy * 1.55f)
         drawMesh(halo, 0f, 0f, -0.75f, 1.48f + energy * 0.28f, angle * 0.28f, 0.04f, 0.92f, 0.48f, 0.95f + energy * 0.75f)
         drawMesh(halo, 0f, 0f, -0.82f, 1.18f + energy * 0.22f, -angle * 0.42f, 0.08f, 0.48f, 0.30f, 0.72f + energy * 0.65f)
-        drawMesh(core, 0f, 0f, 0.05f, 1f + bass * 0.22f + energy * 0.035f, angle * 18f, 0.035f, 0.25f, 0.17f, 1.25f + energy * 1.05f)
+        drawMesh(core, 0f, 0f, 0.05f, 1.02f + energy * 0.15f, angle * 18f, 0.035f, 0.25f, 0.17f, 1.25f + energy * 1.25f)
         drawParticles(energy)
     }
 
@@ -251,6 +257,21 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
             idx.add(a); idx.add((a + 1).toShort()); idx.add(b); idx.add((a + 1).toShort()); idx.add((b + 1).toShort()); idx.add(b)
         }
         return Mesh(v.toFloatArray(), idx.toShortArray())
+    }
+
+    private fun radialRaysMesh(count: Int): Mesh {
+        val vertices = ArrayList<Float>()
+        val indices = ArrayList<Short>()
+        for (i in 0 until count) {
+            val a = 2.0 * PI * i / count
+            val inner = 0.98 + (i % 5) * 0.018
+            val outer = 1.38 + (i % 7) * 0.055
+            val first = (vertices.size / 3).toShort()
+            vertices.add((inner * cos(a)).toFloat()); vertices.add((inner * sin(a)).toFloat()); vertices.add(-0.42f)
+            vertices.add((outer * cos(a)).toFloat()); vertices.add((outer * sin(a)).toFloat()); vertices.add(-0.42f)
+            indices.add(first); indices.add((first + 1).toShort())
+        }
+        return Mesh(vertices.toFloatArray(), indices.toShortArray(), GLES20.GL_LINES)
     }
 
     private fun ringMesh(): Mesh {
