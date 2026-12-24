@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aiwave.app.LocalPlayerDesign
 import androidx.compose.ui.viewinterop.AndroidView
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ln
@@ -24,6 +25,7 @@ fun AudioVisualizer(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
+    val design = LocalPlayerDesign.current
     var captureActive by remember { mutableStateOf(false) }
     val glViewRef = remember { AtomicReference<AuroraVisualizerView?>(null) }
 
@@ -47,7 +49,7 @@ fun AudioVisualizer(
     }
 
     Box(
-        modifier = modifier.background(Color(0xFF020504)),
+        modifier = modifier.background(design.backgroundBrush),
         contentAlignment = Alignment.Center
     ) {
         AndroidView(
@@ -56,18 +58,20 @@ fun AudioVisualizer(
                 AuroraVisualizerView(viewContext).also {
                     glViewRef.set(it)
                     it.setScene(mode)
+                    it.setAccentColor(design.accent.red, design.accent.green, design.accent.blue)
                 }
             },
             update = { view ->
                 glViewRef.set(view)
                 view.setScene(mode)
+                view.setAccentColor(design.accent.red, design.accent.green, design.accent.blue)
             }
         )
 
         if (sessionId <= 0 || !captureActive) {
             Text(
                 "WAITING FOR PLAYER AUDIO",
-                color = Color(0xFF718078),
+                color = design.accent.copy(alpha = 0.58f),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -113,7 +117,8 @@ private fun fftToLogBands(fft: ByteArray): FloatArray {
 
 @Composable
 fun VisualModeGlyph(mode: VisualizerMode, selected: Boolean) {
-    val color = if (selected) Color(0xFF39F58A) else Color(0xFF8A9B91)
+    val accent = LocalPlayerDesign.current.accent
+    val color = if (selected) accent else accent.copy(alpha = 0.48f)
     androidx.compose.foundation.Canvas(Modifier.size(42.dp)) {
         val w = size.width
         val h = size.height
