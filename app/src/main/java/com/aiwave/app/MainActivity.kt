@@ -1,4 +1,6 @@
 
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.aiwave.app
 
 import android.graphics.Bitmap
