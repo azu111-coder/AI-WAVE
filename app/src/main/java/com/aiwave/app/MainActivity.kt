@@ -18,8 +18,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.IntentSenderRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -209,6 +211,27 @@ fun iWayApp(incomingUri: Uri?) {
     var remoteLoading by remember { mutableStateOf(false) }
     var remoteError by remember { mutableStateOf<String?>(null) }
     var uploadingTrackUri by remember { mutableStateOf<String?>(null) }
+    var pendingDeleteTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    val deletePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val deletedUris = pendingDeleteTracks.map { it.uri }.toSet()
+            tracks.removeAll { it.uri in deletedUris }
+            if (selectedTrack?.uri in deletedUris) {
+                controller?.stop()
+                selectedTrack = null
+                isPlaying = false
+            }
+            val saved = org.json.JSONArray()
+            tracks.forEach { track -> saved.put(org.json.JSONObject().put("title", track.title).put("artist", track.artist).put("uri", track.uri.toString())) }
+            playerPrefs.edit().putString("local_tracks", saved.toString()).apply()
+            Toast.makeText(context, "Удалено треков: ${deletedUris.size}", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, "Удаление отменено", Toast.LENGTH_SHORT).show()
+        }
+        pendingDeleteTracks = emptyList()
+    }
 
     fun uploadTrack(track: Track) {
         scope.launch {
@@ -226,6 +249,40 @@ fun iWayApp(incomingUri: Uri?) {
                     Toast.makeText(context, error.message ?: "Не удалось загрузить трек. Проверьте права Storage.", Toast.LENGTH_LONG).show()
                 }
             uploadingTrackUri = null
+        }
+    }
+
+    fun deleteLocalTracks(selected: List<Track>) {
+        if (selected.isEmpty()) return
+        val mediaUris = selected.map { it.uri }.filter { it.authority == "media" }
+        val documentUris = selected.map { it.uri }.filter { it.authority != "media" }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30 && mediaUris.isNotEmpty()) {
+                pendingDeleteTracks = selected
+                val request = MediaStore.createDeleteRequest(context.contentResolver, mediaUris)
+                deletePermissionLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+                return
+            }
+            val deleted = mutableSetOf<Uri>()
+            mediaUris.forEach { uri ->
+                if (context.contentResolver.delete(uri, null, null) > 0) deleted.add(uri)
+            }
+            documentUris.forEach { uri ->
+                val ok = runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
+                if (ok) deleted.add(uri)
+            }
+            tracks.removeAll { it.uri in deleted }
+            if (selectedTrack?.uri in deleted) {
+                controller?.stop()
+                selectedTrack = null
+                isPlaying = false
+            }
+            val saved = org.json.JSONArray()
+            tracks.forEach { track -> saved.put(org.json.JSONObject().put("title", track.title).put("artist", track.artist).put("uri", track.uri.toString())) }
+            playerPrefs.edit().putString("local_tracks", saved.toString()).apply()
+            Toast.makeText(context, "Удалено: ${deleted.size} из ${selected.size}", Toast.LENGTH_SHORT).show()
+        } catch (error: Exception) {
+            Toast.makeText(context, "Не удалось удалить файлы: ${error.message ?: "ошибка доступа"}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -602,6 +659,7 @@ fun iWayApp(incomingUri: Uri?) {
                         remoteLoading = remoteLoading,
                         remoteError = remoteError,
                         onRefreshRemote = { refreshRemoteTracks() },
+                        onDeleteTracks = { deleteLocalTracks(it) },
                         selectedTrack = selectedTrack,
                         isPlaying = isPlaying,
                         onAddTrack = {
@@ -660,6 +718,7 @@ fun MainNavigation(
     remoteLoading: Boolean,
     remoteError: String?,
     onRefreshRemote: () -> Unit,
+    onDeleteTracks: (List<Track>) -> Unit,
     selectedTrack: Track?,
     isPlaying: Boolean,
     onAddTrack: () -> Unit,
@@ -688,7 +747,7 @@ fun MainNavigation(
                 AppTab.LIBRARY -> LibraryScreen(
                     tracks, favoriteTracks, uploadingTrackUri, onUploadTrack,
                     remoteTracks, remoteLoading, remoteError,
-                    onRefreshRemote, selectedTrack, onPlayTrack, onAddTrack
+                    onRefreshRemote, onDeleteTracks, selectedTrack, onPlayTrack, onAddTrack
                 )
 
                 AppTab.PRESETS -> PresetsScreen(
@@ -1022,20 +1081,31 @@ fun LibraryScreen(
     remoteLoading: Boolean,
     remoteError: String?,
     onRefreshRemote: () -> Unit,
+    onDeleteTracks: (List<Track>) -> Unit,
     selectedTrack: Track?,
     onPlayTrack: (Track) -> Unit,
     onAddTrack: () -> Unit
 ) {
+    var selectionMode by remember { mutableStateOf(false) }
+    val selectedUris = remember { mutableStateListOf<String>() }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    val design = LocalPlayerDesign.current
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LocalPlayerDesign.current.backgroundBrush)
+            .background(design.backgroundBrush)
             .padding(20.dp)
     ) {
         Spacer(Modifier.height(25.dp))
         ScreenTitle("МЕДИАТЕКА", "ТЕЛЕФОН + ОБЛАКО iWAY")
         Spacer(Modifier.height(12.dp))
-        Text("Треков на телефоне: ${tracks.size}", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (selectionMode) "ВЫБРАНО: ${selectedUris.size}" else "Треков на телефоне: ${tracks.size}", color = design.accent, fontSize = 10.sp, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
+            if (selectionMode) {
+                TextButton(onClick = { selectedUris.clear(); selectionMode = false }) { Text("ОТМЕНА", color = MidGray, fontSize = 9.sp) }
+                TextButton(onClick = { showDeleteConfirmation = true }, enabled = selectedUris.isNotEmpty()) { Text("УДАЛИТЬ", color = Color(0xFFFF7777), fontSize = 10.sp) }
+            }
+        }
         LazyColumn(modifier = Modifier.weight(1f)) {
             if (favoriteTracks.isNotEmpty()) {
                 item {
@@ -1048,11 +1118,29 @@ fun LibraryScreen(
                 item { Spacer(Modifier.height(14.dp)); Text("МОЯ МУЗЫКА", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp) }
             }
             itemsIndexed(tracks) { index, track ->
+                val isMarked = track.uri.toString() in selectedUris
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        TrackRow(track, index + 1, selectedTrack?.uri == track.uri) { onPlayTrack(track) }
+                    if (selectionMode) {
+                        Checkbox(checked = isMarked, onCheckedChange = { checked ->
+                            if (checked) { if (!isMarked) selectedUris.add(track.uri.toString()) }
+                            else selectedUris.remove(track.uri.toString())
+                        }, colors = CheckboxDefaults.colors(checkedColor = design.accent, uncheckedColor = MidGray))
                     }
-                    TextButton(onClick = { onUploadTrack(track) }, enabled = uploadingTrackUri != track.uri.toString()) {
+                    Box(Modifier.weight(1f)) {
+                        TrackRow(
+                            track, index + 1, selectedTrack?.uri == track.uri,
+                            onClick = {
+                                if (selectionMode) {
+                                    if (isMarked) selectedUris.remove(track.uri.toString()) else selectedUris.add(track.uri.toString())
+                                } else onPlayTrack(track)
+                            },
+                            onLongClick = {
+                                if (!selectionMode) selectionMode = true
+                                if (track.uri.toString() !in selectedUris) selectedUris.add(track.uri.toString())
+                            }
+                        )
+                    }
+                    if (!selectionMode) TextButton(onClick = { onUploadTrack(track) }, enabled = uploadingTrackUri != track.uri.toString()) {
                         Text(if (uploadingTrackUri == track.uri.toString()) "…" else "↑ CLOUD", color = Green, fontSize = 9.sp)
                     }
                 }
@@ -1077,6 +1165,24 @@ fun LibraryScreen(
             itemsIndexed(remoteTracks) { index, track ->
                 TrackRow(track, index + 1, selectedTrack?.uri == track.uri) { onPlayTrack(track) }
             }
+        }
+        if (showDeleteConfirmation) {
+            AlertDialog(
+                onDismissRequest = { showDeleteConfirmation = false },
+                containerColor = Panel,
+                title = { Text("УДАЛИТЬ ТРЕКИ?", color = White) },
+                text = { Text("Будет запрошено разрешение Android на удаление ${selectedUris.size} локальных файлов с телефона. Облачные треки не затрагиваются.", color = MidGray) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val chosen = tracks.filter { it.uri.toString() in selectedUris }
+                        showDeleteConfirmation = false
+                        selectionMode = false
+                        selectedUris.clear()
+                        onDeleteTracks(chosen)
+                    }) { Text("УДАЛИТЬ", color = Color(0xFFFF7777)) }
+                },
+                dismissButton = { TextButton(onClick = { showDeleteConfirmation = false }) { Text("ОТМЕНА", color = White) } }
+            )
         }
         Button(
             onClick = onAddTrack,
@@ -1330,7 +1436,8 @@ fun TrackRow(
     track: Track,
     number: Int,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -1339,7 +1446,7 @@ fun TrackRow(
             .background(
                 if (isSelected) Panel else Color.Transparent
             )
-            .clickable { onClick() }
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
