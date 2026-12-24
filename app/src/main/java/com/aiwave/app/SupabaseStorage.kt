@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -62,7 +63,47 @@ object SupabaseStorage {
         }
     }
 
-    suspend fun listAudioTracks(): List<Track> = withContext(Dispatchers.IO) {
+    private fun cachedFile(context: Context, track: Track): File {
+        val name = track.uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "track.audio"
+        val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val folder = File(context.filesDir, "iway_music")
+        if (!folder.exists()) folder.mkdirs()
+        return File(folder, safeName)
+    }
+
+    suspend fun downloadAudioTrack(context: Context, track: Track): Track = withContext(Dispatchers.IO) {
+        val target = cachedFile(context, track)
+        if (!target.exists() || target.length() == 0L) {
+            val temporary = File(target.parentFile, target.name + ".part")
+            val connection = (URL(track.uri.toString()).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 20000
+                readTimeout = 120000
+                setRequestProperty("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                setRequestProperty("Authorization", "Bearer " + BuildConfig.SUPABASE_ANON_KEY)
+            }
+            try {
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    val error = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    throw IllegalStateException("Ошибка скачивания HTTP $code: " + error.take(180))
+                }
+                connection.inputStream.use { input ->
+                    temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+                }
+                if (!temporary.renameTo(target)) {
+                    temporary.copyTo(target, overwrite = true)
+                    temporary.delete()
+                }
+            } finally {
+                connection.disconnect()
+                temporary.delete()
+            }
+        }
+        Track(track.title, track.artist, Uri.fromFile(target))
+    }
+
+    suspend fun listAudioTracks(context: Context): List<Track> = withContext(Dispatchers.IO) {
         val endpoint = BuildConfig.SUPABASE_URL.trimEnd('/') +
             "/storage/v1/object/list/" + BUCKET
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
@@ -99,11 +140,15 @@ object SupabaseStorage {
                     val publicUrl = BuildConfig.SUPABASE_URL.trimEnd('/') +
                         "/storage/v1/object/public/" + BUCKET + "/" +
                         Uri.encode(name).replace("%2F", "/")
-                    add(Track(
+                    val cloudTrack = Track(
                         title = name.substringAfterLast('/').substringBeforeLast('.'),
                         artist = "iWay Cloud",
                         uri = Uri.parse(publicUrl)
-                    ))
+                    )
+                    val localFile = cachedFile(context, cloudTrack)
+                    add(if (localFile.exists() && localFile.length() > 0L) {
+                        cloudTrack.copy(uri = Uri.fromFile(localFile))
+                    } else cloudTrack)
                 }
             }
         } finally {
