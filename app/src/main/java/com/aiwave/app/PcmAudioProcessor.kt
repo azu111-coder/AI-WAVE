@@ -107,13 +107,19 @@ class PcmAudioProcessor : BaseAudioProcessor() {
         }
         worker?.interrupt()
         if (worker != null && worker !== Thread.currentThread()) {
-            try {
-                // FFT and listener delivery are bounded; reset is a lifecycle operation,
-                // not part of the per-buffer playback hot path.
-                worker.join()
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
+            // FFT and listener delivery are bounded; reset is a lifecycle operation,
+            // not part of the per-buffer playback hot path. Finish shutdown even if
+            // the caller was interrupted, then restore its interrupt status.
+            var interrupted = false
+            while (worker.isAlive) {
+                try {
+                    worker.join()
+                } catch (_: InterruptedException) {
+                    interrupted = true
+                    worker.interrupt()
+                }
             }
+            if (interrupted) Thread.currentThread().interrupt()
         }
         synchronized(analysisLock) {
             if (analysisWorker === worker && worker?.isAlive != true) {
