@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aiwave.app.LocalPlayerDesign
 
 @Composable
 fun ShowModeScreen(
@@ -27,6 +28,8 @@ fun ShowModeScreen(
     onExit: () -> Unit,
     sessionId: Int
 ) {
+    val design = LocalPlayerDesign.current
+    val ink = design.accent
     var controlsVisible by remember { mutableStateOf(true) }
     var dragAmount by remember { mutableFloatStateOf(0f) }
     val view = LocalView.current
@@ -39,7 +42,7 @@ fun ShowModeScreen(
     }
 
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF020504)).graphicsLayer { clip = true }
+        Modifier.fillMaxSize().background(design.backgroundBrush).graphicsLayer { clip = true }
             .pointerInput(selectedMode) {
                 detectHorizontalDragGestures(
                     onHorizontalDrag = { _, amount -> dragAmount += amount },
@@ -58,15 +61,15 @@ fun ShowModeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("iWΛY / РЕЖИМ ШОУ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
-                    Text(selectedMode.title, color = Color(0xFF39F58A), fontSize = 10.sp, letterSpacing = 2.sp)
+                    Text("iWΛY / РЕЖИМ ШОУ", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                    Text(selectedMode.title, color = ink, fontSize = 10.sp, letterSpacing = 2.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("СКРЫТЬ", color = Color(0xFF9AA79F), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("СКРЫТЬ", color = ink.copy(alpha = 0.62f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Color(0xCC050907)).padding(horizontal = 24.dp, vertical = 22.dp),
+                    .background(design.panel.copy(alpha = 0.94f)).padding(horizontal = 24.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(trackTitle, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -78,7 +81,7 @@ fun ShowModeScreen(
                         modifier = Modifier.clickable { onExit() })
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("СВАЙП — СМЕНИТЬ ВИЗУАЛИЗАЦИЮ · КАСАНИЕ — СКРЫТЬ КНОПКИ", color = Color(0xFF7F8D84), fontSize = 8.sp, letterSpacing = 1.sp)
+                Text("СВАЙП — СМЕНИТЬ ВИЗУАЛИЗАЦИЮ · КАСАНИЕ — СКРЫТЬ КНОПКИ", color = ink.copy(alpha = 0.54f), fontSize = 8.sp, letterSpacing = 1.sp)
             }
         }
     }
