@@ -1461,7 +1461,7 @@ fun TrackRow(
             .background(
                 if (isSelected) Panel else Color.Transparent
             )
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .pointerInput(track.uri) { detectTapGestures(onTap = { onClick() }, onLongPress = { onLongClick() }) }
             .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
