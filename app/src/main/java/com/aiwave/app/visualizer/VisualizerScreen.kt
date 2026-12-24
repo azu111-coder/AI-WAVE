@@ -46,7 +46,7 @@ fun VisualizerScreen(
                 .background(panel)
         ) {
             AudioVisualizer(selectedMode, sessionId, Modifier.fillMaxSize())
-            Text("СЕЙЧАС / ${selectedMode.title}", Modifier.align(Alignment.TopStart).padding(14.dp), color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("СЕЙЧАС / ${selectedMode.title}", Modifier.align(Alignment.TopStart).padding(14.dp), color = ink, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         }
         Spacer(Modifier.height(12.dp))
         Box(
@@ -57,7 +57,7 @@ fun VisualizerScreen(
             Text("ОТКРЫТЬ ПОЛНОЭКРАННЫЙ РЕЖИМ ↗", color = design.background, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
         }
         Spacer(Modifier.height(22.dp))
-        Text("ВЫБЕРИ ВИЗУАЛИЗАЦИЮ", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Text("ВЫБЕРИ ВИЗУАЛИЗАЦИЮ", color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Spacer(Modifier.height(10.dp))
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
