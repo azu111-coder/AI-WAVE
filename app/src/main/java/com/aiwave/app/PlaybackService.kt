@@ -1,7 +1,8 @@
 package com.aiwave.app
 
 import android.media.audiofx.Equalizer
-import android.content.Context
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -61,8 +62,7 @@ object AudioEqualizer {
                     "TREBLE BOOST" -> if (frequency > 3000) 6f else 0f
                     else -> 0f
                 }
-                val level = (gain * 100).toInt().coerceIn(minimum, maximum)
-                eq.setBandLevel(i.toShort(), level.toShort())
+                eq.setBandLevel(i.toShort(), (gain * 100).toInt().coerceIn(minimum, maximum).toShort())
             }
             true
         } catch (_: Exception) { false }
@@ -114,23 +114,34 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
 
-        // Keep Media3's standard AudioTrack output and insert only a transparent
-        // PCM observer. It forwards the exact same PCM bytes to the normal sink;
-        // analysis failures are swallowed inside PcmAudioProcessor.
+        // Follow the proven Media3 pattern: one persistent processor instance,
+        // standard DefaultAudioSink, decoder fallback, and normal media audio focus.
+        val pcmObserver = PcmAudioProcessor()
         val renderersFactory = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
-                context: Context,
+                context: android.content.Context,
                 enableFloatOutput: Boolean,
-                enableAudioOutputPlaybackParams: Boolean
+                enableAudioTrackPlaybackParams: Boolean
             ): AudioSink {
                 return DefaultAudioSink.Builder(context)
-                    .setAudioProcessors(arrayOf<AudioProcessor>(PcmAudioProcessor()))
-                    .setEnableFloatOutput(false)
-                    .setEnableAudioTrackPlaybackParams(enableAudioOutputPlaybackParams)
+                    .setAudioProcessors(arrayOf<AudioProcessor>(pcmObserver))
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .build()
             }
-        }
-        val player = ExoPlayer.Builder(this, renderersFactory).build()
+        }.setEnableDecoderFallback(true)
+
+        val player = ExoPlayer.Builder(this, renderersFactory)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                true
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+
         AudioSessionBridge.sessionId = player.audioSessionId
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -141,9 +152,9 @@ class PlaybackService : MediaSessionService() {
 
         try {
             val sessionId = player.audioSessionId
-            if (sessionId != 0 && sessionId != -1) AudioEqualizer.attach(sessionId)
+            if (sessionId > 0) AudioEqualizer.attach(sessionId)
         } catch (_: Exception) {
-            // Playback continues without equalizer.
+            // Playback continues even when the device has no compatible equalizer.
         }
 
         mediaSession = MediaSession.Builder(this, player).build()
