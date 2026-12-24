@@ -1,3 +1,1 @@
-Retry trigger after correcting the uploader command.
-Retry after broadening Commons search.
-Retry after adding rate-limit backoff.
+Preview Internet Archive licensed music candidates after switching away from Wikimedia Commons.
