@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Find, license-check, download and optionally upload a small music test pack from Wikimedia Commons."""
-import argparse, csv, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, csv, html, json, mimetypes, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 API = "https://commons.wikimedia.org/w/api.php"
@@ -50,7 +50,7 @@ def api(params):
 
 def plain(value):
     if not value: return ""
-    return re.sub(r"\\s+", " ", html.unescape(re.sub(r"<[^>]*>", "", str(value)))).strip()
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]*>", "", str(value)))).strip()
 
 def discover():
     found = {}
@@ -81,7 +81,7 @@ def discover():
             artist = plain((meta.get("Artist") or {}).get("value")) or "Unknown author"
             desc = plain((meta.get("ImageDescription") or {}).get("value"))
             title_text = title.split(":",1)[-1]
-            title_text = re.sub(r"\\.(ogg|mp3|flac|wav|m4a)$","",title_text,flags=re.I)
+            title_text = re.sub(r"\.(ogg|mp3|flac|wav|m4a)$","",title_text,flags=re.I)
             page_url = "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(title.replace(" ","_"), safe=":_()'!,.-")
             found[title] = {
                 "filename": re.sub(r"[^A-Za-z0-9._-]+","_",title_text).strip("_") + ext,
@@ -144,7 +144,7 @@ def main():
     uploaded=0
     for path,t in downloaded:
         url=f"{PROJECT_URL}/storage/v1/object/{BUCKET}/"+urllib.parse.quote(path.name,safe="")
-        h=dict(headers); h["Content-Type"]="audio/"+path.suffix.lstrip(".")
+        h=dict(headers); h["Content-Type"]=mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         try:
             status,_=http(url,data=path.read_bytes(),headers=h,method="POST")
             uploaded+=1
