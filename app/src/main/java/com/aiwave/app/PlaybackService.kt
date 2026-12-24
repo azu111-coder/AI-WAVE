@@ -1,15 +1,9 @@
 package com.aiwave.app
 
-import android.content.Context
 import android.media.audiofx.Equalizer
 import androidx.media3.common.Player
-import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
-import com.aiwave.app.visualizer.PcmAudioProcessor
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
@@ -115,23 +109,9 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
 
-        // Keep PCM analysis as a transparent pass-through in Media3's output.
-        // Force PCM 16-bit: PcmAudioProcessor analyzes this format and forwards
-        // every original sample unchanged to the normal AudioTrack output.
-        val renderersFactory = object : DefaultRenderersFactory(this) {
-            override fun buildAudioSink(
-                context: Context,
-                enableFloatOutput: Boolean,
-                enableAudioOutputPlaybackParams: Boolean
-            ): AudioSink {
-                return DefaultAudioSink.Builder(context)
-                    .setAudioProcessors(arrayOf<AudioProcessor>(PcmAudioProcessor()))
-                    .setEnableFloatOutput(false)
-                    .setEnableAudioTrackPlaybackParams(enableAudioOutputPlaybackParams)
-                    .build()
-            }
-        }
-        val player = ExoPlayer.Builder(this, renderersFactory).build()
+        // Keep Media3's default audio output path for reliable playback.
+        // Visual analysis must remain isolated from the playback pipeline.
+        val player = ExoPlayer.Builder(this).build()
         AudioSessionBridge.sessionId = player.audioSessionId
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
