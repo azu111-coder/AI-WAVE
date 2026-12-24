@@ -31,6 +31,7 @@ class AuroraVisualizerView(context: Context) : GLSurfaceView(context) {
 
     fun setAudioLevels(levels: FloatArray) = renderer.setAudioLevels(levels)
     fun setScene(mode: VisualizerMode) = renderer.setScene(mode)
+    fun setAccentColor(r: Float, g: Float, b: Float) = renderer.setAccentColor(r, g, b)
 }
 
 private class AuroraSceneRenderer : GLSurfaceView.Renderer {
@@ -48,9 +49,17 @@ private class AuroraSceneRenderer : GLSurfaceView.Renderer {
     private val projection = FloatArray(16)
     private val identity = FloatArray(16)
     private var startNanos = System.nanoTime()
+    @Volatile private var accentR = 0.92f
+    @Volatile private var accentG = 0.96f
+    @Volatile private var accentB = 0.98f
 
     fun setAudioLevels(levels: FloatArray) { audio = levels.copyOf(64) }
     fun setScene(mode: VisualizerMode) { scene = mode }
+    fun setAccentColor(r: Float, g: Float, b: Float) {
+        accentR = r.coerceIn(0f, 1f)
+        accentG = g.coerceIn(0f, 1f)
+        accentB = b.coerceIn(0f, 1f)
+    }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.004f, 0.012f, 0.009f, 1f)
@@ -141,7 +150,10 @@ private class AuroraSceneRenderer : GLSurfaceView.Renderer {
         buffer.clear()
         buffer.put(vertices, 0, count)
         buffer.position(0)
-        GLES20.glUniform4f(colorHandle, r, g, b, alpha)
+        val themedR = r * 0.24f + accentR * 0.76f
+        val themedG = g * 0.24f + accentG * 0.76f
+        val themedB = b * 0.24f + accentB * 0.76f
+        GLES20.glUniform4f(colorHandle, themedR, themedG, themedB, alpha)
         GLES20.glLineWidth(width)
         GLES20.glEnableVertexAttribArray(positionHandle)
         GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 12, buffer)
