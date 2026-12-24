@@ -84,7 +84,7 @@ fun ThemeEditorScreen(
                             .clickable {
                                 onDesignChange(
                                     when (style) {
-                                        "PURE" -> design.copy(playerStyle = style, backgroundColor = 0xFFF2F3F5, panelColor = 0xFFFFFFFF, accentColor = 0xFF111827, pixelFont = false, cornerRadius = 30f)
+                                        "PURE" -> design.copy(playerStyle = style, backgroundColor = 0xFF101216, panelColor = 0xFF1C222A, accentColor = 0xFFE7E9ED, pixelFont = false, cornerRadius = 24f, themeId = "PURE")
                                         "NEON" -> design.copy(playerStyle = style, backgroundColor = 0xFF080B14, panelColor = 0xFF151B2B, accentColor = 0xFF39F58A, pixelFont = true, cornerRadius = 16f)
                                         "MINIMAL" -> design.copy(playerStyle = style, backgroundColor = 0xFF000000, panelColor = 0xFF101010, accentColor = 0xFFFFFFFF, cornerRadius = 4f)
                                         else -> design.copy(playerStyle = style)
@@ -134,7 +134,7 @@ fun ThemeEditorScreen(
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 backgrounds.forEach { color ->
                     ColorChoice(color, design.backgroundColor == color) {
-                        onDesignChange(design.copy(backgroundColor = color, panelColor = if (color == 0xFFF2F2F2L || color == 0xFFE7E0D5L) 0xFFE0E0E0 else 0xFF202020))
+                        onDesignChange(design.copy(backgroundColor = color, panelColor = if (color == 0xFFF2F2F2L || color == 0xFFE7E0D5L) 0xFFE0E0E0 else 0xFF202020, themeId = "CUSTOM"))
                     }
                 }
             }
@@ -220,8 +220,8 @@ private fun ThemePackCard(pack: ThemePack, selected: Boolean, onClick: () -> Uni
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(pack.title, color = if (pack.id == "PURE") Color(0xFF172033) else Color.White, fontSize = 14.sp, letterSpacing = 1.2.sp)
-        Text(pack.subtitle, color = if (pack.id == "PURE") Color(0xFF596273) else Color.White.copy(alpha = 0.62f), fontSize = 9.sp, maxLines = 1)
+        Text(pack.title, color = Color.White, fontSize = 14.sp, letterSpacing = 1.2.sp)
+        Text(pack.subtitle, color = Color.White.copy(alpha = 0.62f), fontSize = 9.sp, maxLines = 1)
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf(pack.design.backgroundColor, pack.design.panelColor, pack.design.accentColor).forEach { swatch ->
                 Box(
