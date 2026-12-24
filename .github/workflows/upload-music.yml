@@ -34,12 +34,22 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Check explicit upload trigger
+        id: gate
+        if: ${{ github.event_name == 'push' }}
+        run: |
+          if grep -qx 'UPLOAD_NOW' music-upload-trigger.txt; then
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Preview Internet Archive pack
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        if: ${{ (github.event_name == 'push' && steps.gate.outputs.upload != 'true') || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         run: python scripts/upload_music.py --dry-run
 
       - name: Upload to Supabase Storage
-        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+        if: ${{ (github.event_name == 'push' && steps.gate.outputs.upload == 'true') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run) }}
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python scripts/upload_music.py
