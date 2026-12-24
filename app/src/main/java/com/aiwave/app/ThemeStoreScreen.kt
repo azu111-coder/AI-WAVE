@@ -78,7 +78,7 @@ fun ThemeStoreScreen(
         Spacer(Modifier.height(8.dp))
         Text("ВИЗУАЛЬНЫЕ ТЕМЫ ПЛЕЕРА", color = design.accent, fontSize = 13.sp, letterSpacing = 2.sp)
         Text(
-            "Здесь меняется сама анимация главного экрана. Каждая заставка реагирует на музыку, а цвет берётся из активной цветовой темы.",
+            "Выбери визуальный режим. Лучи реагируют на звук, а винил спокойно вращается во время воспроизведения. Цвет интерфейса берётся из активной темы.",
             color = muted, fontSize = 11.sp
         )
         VisualizerStyle.entries.forEach { style ->
@@ -93,10 +93,7 @@ fun ThemeStoreScreen(
                     contentAlignment = Alignment.Center) {
                     Text(when (style) {
                         VisualizerStyle.RADIAL -> "✳"
-                        VisualizerStyle.PARTICLES -> "✧"
-                        VisualizerStyle.ORBIT -> "◎"
-                        VisualizerStyle.WAVEFORM -> "〰"
-                        VisualizerStyle.SPECTRUM -> "▥"
+                        VisualizerStyle.VINYL -> "◉"
                     }, color = design.accent, fontSize = 24.sp)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -106,7 +103,7 @@ fun ThemeStoreScreen(
                 Text(if (active) "✓ ACTIVE" else "SELECT", color = design.accent, fontSize = 9.sp, letterSpacing = 1.sp)
             }
         }
-        Text("LIQUID И ДРУГИЕ ЭФФЕКТЫ ДОБАВИМ В СЛЕДУЮЩИХ ОБНОВЛЕНИЯХ", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
+        Text("НОВЫЕ ВИЗУАЛЬНЫЕ РЕЖИМЫ БУДУТ ДОБАВЛЯТЬСЯ ОТДЕЛЬНО", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(18.dp))
     }
 }
