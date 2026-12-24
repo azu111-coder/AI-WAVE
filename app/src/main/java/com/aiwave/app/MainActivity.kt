@@ -1445,7 +1445,7 @@ fun MiniPlayer(
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.gestures.ExperimentalTapGestureDetectorApi::class)
 @Composable
 fun TrackRow(
     track: Track,
