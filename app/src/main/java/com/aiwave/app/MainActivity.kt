@@ -247,17 +247,6 @@ fun iWayApp(incomingUri: Uri?) {
         }
     }
 
-    // Load the cloud library automatically when iWay opens.
-    LaunchedEffect(Unit) {
-        refreshRemoteTracks()
-        val permissionGranted = ContextCompat.checkSelfPermission(
-            context,
-            audioPermission
-        ) == PackageManager.PERMISSION_GRANTED
-        if (permissionGranted) scanDeviceAudio()
-        else audioPermissionLauncher.launch(audioPermission)
-    }
-
     var selectedVisualMode by remember {
         mutableStateOf(VisualizerSettings.loadMode(context))
     }
@@ -386,6 +375,19 @@ fun iWayApp(incomingUri: Uri?) {
     LaunchedEffect(incomingUri) {
         incomingUri?.let { addTrack(it) }
     }
+
+    // Load cloud tracks and request access to the phone's music library.
+    // Load the cloud library automatically when iWay opens.
+    LaunchedEffect(Unit) {
+        refreshRemoteTracks()
+        val permissionGranted = ContextCompat.checkSelfPermission(
+            context,
+            audioPermission
+        ) == PackageManager.PERMISSION_GRANTED
+        if (permissionGranted) scanDeviceAudio()
+        else audioPermissionLauncher.launch(audioPermission)
+    }
+
 
     DisposableEffect(appContext) {
         val token = SessionToken(
