@@ -862,23 +862,25 @@ fun HomeScreen(
                 isPlaying = isPlaying,
                 style = visualStyle
             )
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    "iWΛY",
-                    color = design.accent,
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 3.sp
-                )
-                Text(
-                    "SOUND IN MOTION",
-                    color = design.accent.copy(alpha = 0.62f),
-                    fontSize = 8.sp,
-                    letterSpacing = 2.5.sp
-                )
+            if (visualStyle == VisualizerStyle.RADIAL) {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "iWΛY",
+                        color = design.accent,
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 3.sp
+                    )
+                    Text(
+                        "SOUND IN MOTION",
+                        color = design.accent.copy(alpha = 0.62f),
+                        fontSize = 8.sp,
+                        letterSpacing = 2.5.sp
+                    )
+                }
             }
             Text(
                 "01 / iWAY",
