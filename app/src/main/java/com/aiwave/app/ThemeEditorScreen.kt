@@ -73,7 +73,7 @@ fun ThemeEditorScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     "ORIGINAL" to "Классический — обложка, дорожка и крупные кнопки",
-                    "PURE" to "PURE — светлый экран и дуговой индикатор прогресса",
+                    "PURE" to "PURE — чистый монохром и дуговой индикатор",
                     "NEON" to "Неон — тёмный экран с яркими акцентами",
                     "MINIMAL" to "Минимализм — компактный и спокойный интерфейс"
                 ).forEach { (style, description) ->
@@ -85,8 +85,8 @@ fun ThemeEditorScreen(
                                 onDesignChange(
                                     when (style) {
                                         "PURE" -> design.copy(playerStyle = style, backgroundColor = 0xFF101216, panelColor = 0xFF1C222A, accentColor = 0xFFE7E9ED, pixelFont = false, cornerRadius = 24f, themeId = "PURE")
-                                        "NEON" -> design.copy(playerStyle = style, backgroundColor = 0xFF080B14, panelColor = 0xFF151B2B, accentColor = 0xFF39F58A, pixelFont = true, cornerRadius = 16f)
-                                        "MINIMAL" -> design.copy(playerStyle = style, backgroundColor = 0xFF000000, panelColor = 0xFF101010, accentColor = 0xFFFFFFFF, cornerRadius = 4f)
+                                        "NEON" -> design.copy(playerStyle = style, backgroundColor = 0xFF080B14, panelColor = 0xFF151B2B, accentColor = 0xFF39F58A, pixelFont = true, cornerRadius = 16f, themeId = "CYBERPUNK")
+                                        "MINIMAL" -> design.copy(playerStyle = style, backgroundColor = 0xFF08090B, panelColor = 0xFF17191D, accentColor = 0xFFE7E9ED, cornerRadius = 4f, themeId = "MONOLITH")
                                         else -> design.copy(playerStyle = style)
                                     }
                                 )
