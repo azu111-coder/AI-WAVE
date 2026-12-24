@@ -72,12 +72,12 @@ fun ShowModeScreen(
                     .background(design.panel.copy(alpha = 0.94f)).padding(horizontal = 24.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(trackTitle, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(trackTitle, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(34.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (isPlaying) "Ⅱ  ПАУЗА" else "▶  ИГРАТЬ", color = Color(0xFF39F58A), fontSize = 15.sp, fontWeight = FontWeight.Black,
+                    Text(if (isPlaying) "Ⅱ  ПАУЗА" else "▶  ИГРАТЬ", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.clickable { onPlayPause() })
-                    Text("ВЫХОД", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    Text("ВЫХОД", color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { onExit() })
                 }
                 Spacer(Modifier.height(8.dp))
