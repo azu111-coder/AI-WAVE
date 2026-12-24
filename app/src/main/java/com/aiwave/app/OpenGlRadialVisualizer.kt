@@ -12,7 +12,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.FloatBuffer
 import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -50,10 +49,7 @@ fun OpenGlRadialVisualizer(
     DisposableEffect(view, lifecycleOwner, sessionId, isPlaying) {
         val target = renderer
         val subscription = AudioCaptureManager.subscribe(sessionId, AudioCaptureManager.Listener { _, fft ->
-            if (fft != null && fft.size >= 128) {
-                val values = FloatArray(64) { i -> (fft[i * 2].toInt() and 0xff) / 88f }
-                target?.submit(values)
-            }
+            if (fft != null && fft.size >= 128) target?.submit(fft)
         })
         target?.setPlaying(isPlaying)
         val observer = LifecycleEventObserver { _, event ->
@@ -80,20 +76,26 @@ private class RadialGlRenderer(
     private val green: Float,
     private val blue: Float
 ) : GLSurfaceView.Renderer {
-    private val latest = AtomicReference(FloatArray(64))
+    // The published spectrum is immutable after publication, so the GL thread can
+    // consume the latest PCM frame without allocating or copying another FloatArray.
+    private val latest = AtomicReference<ByteArray?>(null)
     private val smooth = FloatArray(64)
+    private var lastFrameNanos = 0L
+    private val rayCos = FloatArray(128) { i -> cos(-PI / 2.0 + i * (2.0 * PI / 128.0)).toFloat() }
+    private val raySin = FloatArray(128) { i -> sin(-PI / 2.0 + i * (2.0 * PI / 128.0)).toFloat() }
+    private val circleCos = FloatArray(97) { i -> cos(i * 2.0 * PI / 96.0).toFloat() }
+    private val circleSin = FloatArray(97) { i -> sin(i * 2.0 * PI / 96.0).toFloat() }
     @Volatile private var playing = false
     private var program = 0
     private var positionHandle = 0
     private var colorHandle = 0
-    private var vertexBuffer: FloatBuffer? = null
     private var width = 1
     private var height = 1
     private val vertices = FloatArray(128 * 2 * 12 + 96 * 2 * 12)
     private val buffer: FloatBuffer = ByteBuffer.allocateDirect(vertices.size * 4)
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
 
-    fun submit(values: FloatArray) { latest.set(values) }
+    fun submit(spectrum: ByteArray) { latest.set(spectrum) }
     fun setPlaying(value: Boolean) { playing = value }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -139,34 +141,47 @@ private class RadialGlRenderer(
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         if (program == 0) return
         val target = latest.get()
+        val now = System.nanoTime()
+        val dt = if (lastFrameNanos == 0L) 1f / 60f
+                 else ((now - lastFrameNanos) / 1_000_000_000f).coerceIn(1f / 240f, 0.05f)
+        lastFrameNanos = now
         val response = if (playing) 1f else 0.16f
-        for (i in 0 until 64) {
-            val desired = target[i].coerceIn(0f, 1f) * response
-            val speed = if (desired > smooth[i]) 0.42f else 0.16f
-            smooth[i] += (desired - smooth[i]) * speed
+        if (target != null) {
+            // Time-based attack/release keeps the motion consistent at 60/90 Hz.
+            val attack = 1f - kotlin.math.exp(-dt / 0.035f)
+            val release = 1f - kotlin.math.exp(-dt / 0.095f)
+            for (i in 0 until 64) {
+                val desired = ((target[i * 2].toInt() and 0xff) / 88f).coerceIn(0f, 1f) * response
+                val speed = if (desired > smooth[i]) attack else release
+                smooth[i] += (desired - smooth[i]) * speed
+            }
+        } else {
+            for (i in 0 until 64) smooth[i] *= 0.96f
         }
 
         val data = vertices
         var p = 0
-        val aspectX = height.toFloat() / width.toFloat()
-        val aspectY = 1f
+        // Normalize both axes to the shorter screen side so the radial scene
+        // stays circular and does not become oversized on a portrait display.
+        val shortSide = minOf(width, height).toFloat()
+        val aspectX = shortSide / width.toFloat()
+        val aspectY = shortSide / height.toFloat()
         val core = 0.265f
         for (i in 0 until 128) {
-            val angle = -PI / 2.0 + i * (2.0 * PI / 128.0)
             val e = smooth[i * 64 / 128]
             val inner = core * 1.48f
             val length = 0.07f + e * 0.49f
-            val x1 = cos(angle).toFloat() * inner * aspectX
-            val y1 = sin(angle).toFloat() * inner * aspectY
-            val x2 = cos(angle).toFloat() * (inner + length) * aspectX
-            val y2 = sin(angle).toFloat() * (inner + length) * aspectY
+            val x1 = rayCos[i] * inner * aspectX
+            val y1 = raySin[i] * inner * aspectY
+            val x2 = rayCos[i] * (inner + length) * aspectX
+            val y2 = raySin[i] * (inner + length) * aspectY
             // Two layered strokes create a soft halo and a crisp bright ray.
             p = putLine(data, p, x1, y1, x2, y2, red, green, blue, 0.14f + e * 0.20f)
             p = putLine(data, p, x1, y1, x2, y2, red, green, blue, 0.34f + e * 0.64f)
         }
         // Three thin concentric circles around the centre.
-        p = putCircle(data, p, core * 1.27f, 0.24f, aspectX)
-        p = putCircle(data, p, core * (0.94f + smooth[2] * response * 0.12f), 0.78f, aspectX)
+        p = putCircle(data, p, core * 1.27f, 0.24f, aspectX, aspectY)
+        p = putCircle(data, p, core * (0.94f + smooth[2] * response * 0.12f), 0.78f, aspectX, aspectY)
         buffer.clear()
         buffer.put(data, 0, p)
         buffer.position(0)
@@ -194,14 +209,16 @@ private class RadialGlRenderer(
         return i
     }
 
-    private fun putCircle(a: FloatArray, start: Int, radius: Float, alpha: Float, aspectX: Float): Int {
+    private fun putCircle(
+        a: FloatArray, start: Int, radius: Float, alpha: Float,
+        aspectX: Float, aspectY: Float
+    ): Int {
         var i = start
-        var px = cos(0.0).toFloat() * radius * aspectX
-        var py = sin(0.0).toFloat() * radius
+        var px = circleCos[0] * radius * aspectX
+        var py = circleSin[0] * radius * aspectY
         for (n in 1..96) {
-            val angle = n * 2.0 * PI / 96.0
-            val x = cos(angle).toFloat() * radius * aspectX
-            val y = sin(angle).toFloat() * radius
+            val x = circleCos[n] * radius * aspectX
+            val y = circleSin[n] * radius * aspectY
             i = putLine(a, i, px, py, x, y, red, green, blue, alpha)
             px = x; py = y
         }
