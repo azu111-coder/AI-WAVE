@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -34,20 +35,39 @@ fun ThemeEditorScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("СТУДИЯ ДИЗАЙНА", color = ink, fontSize = 25.sp, letterSpacing = 2.sp)
-                Text("СОЗДАЙ СВОЙ iWAY", color = muted, fontSize = 9.sp, letterSpacing = 2.sp)
+                Text("THEME ATELIER", color = ink, fontSize = 23.sp, letterSpacing = 2.sp)
+                Text("СОБЕРИ СВОЮ АТМОСФЕРУ iWAY", color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
             }
             TextButton(onClick = onReset) { Text("СБРОСИТЬ", color = design.accent) }
         }
 
-        EditorSection("ГОТОВЫЕ ОФОРМЛЕНИЯ", "Выбери основу и настрой плеер под себя", ink, muted) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onDesignChange(PlayerDesign()) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF000000), contentColor = Color.White)) { Text("ОРИГИНАЛ") }
-                Button(onClick = { onDesignChange(design.copy(backgroundColor = 0xFFF2F3F5, panelColor = 0xFFFFFFFF, accentColor = 0xFF111827, textScale = 1f, controlScale = 1f, visualizerScale = 1f, cornerRadius = 30f, pixelFont = false, playerStyle = "PURE")) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE7E9ED), contentColor = Color(0xFF111827))) { Text("СВЕТЛЫЙ") }
-                Button(onClick = { onDesignChange(design.copy(backgroundColor = 0xFF080B14, panelColor = 0xFF151B2B, accentColor = 0xFF39F58A, textScale = 1f, controlScale = 1.08f, visualizerScale = 1.15f, cornerRadius = 16f, pixelFont = true, playerStyle = "NEON")) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF151B2B), contentColor = Color(0xFF39F58A))) { Text("НЕОН") }
+        EditorSection("КОЛЛЕКЦИЯ ТЕМ", "Шесть цельных оформлений. Выбор меняет атмосферу всего интерфейса.", ink, muted) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ThemePackCatalog.all.forEach { pack ->
+                    ThemePackCard(
+                        pack = pack,
+                        selected = design.themeId == pack.id
+                    ) {
+                        onDesignChange(
+                            pack.design.copy(
+                                textScale = design.textScale,
+                                controlScale = design.controlScale,
+                                visualizerScale = design.visualizerScale,
+                                panelAlpha = design.panelAlpha,
+                                artworkAlpha = design.artworkAlpha,
+                                controlAlpha = design.controlAlpha,
+                                iconAlpha = design.iconAlpha,
+                                buttonAlpha = design.buttonAlpha,
+                                progressAlpha = design.progressAlpha
+                            )
+                        )
+                    }
+                }
             }
         }
-
 
         EditorSection("ВИД ГЛАВНОГО ПЛЕЕРА", "Выбери расположение и настроение экрана воспроизведения", ink, muted) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,8 +191,48 @@ fun ThemeEditorScreen(
             }
         }
 
-        Text("ФОТОФОНЫ, СВОБОДНОЕ РАСПОЛОЖЕНИЕ ЭЛЕМЕНТОВ И ОБМЕН ТЕМАМИ — В СЛЕДУЮЩИХ ОБНОВЛЕНИЯХ.", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
+        Text("ТЕМЫ СОХРАНЯЮТСЯ АВТОМАТИЧЕСКИ. ВЫБЕРИ ГОТОВЫЙ СТИЛЬ ИЛИ ДОРАБОТАЙ ЕГО НИЖЕ.", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun ThemePackCard(pack: ThemePack, selected: Boolean, onClick: () -> Unit) {
+    val accent = Color(pack.design.accentColor)
+    Column(
+        Modifier
+            .width(158.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(pack.design.backgroundBrush)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(9.dp).clip(CircleShape).background(accent)
+            )
+            Spacer(Modifier.weight(1f))
+            if (selected) {
+                Text("✓ ACTIVE", color = accent, fontSize = 8.sp, letterSpacing = 1.sp)
+            } else {
+                Text("PREVIEW", color = Color.White.copy(alpha = 0.48f), fontSize = 8.sp, letterSpacing = 1.sp)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(pack.title, color = if (pack.id == "PURE") Color(0xFF172033) else Color.White, fontSize = 14.sp, letterSpacing = 1.2.sp)
+        Text(pack.subtitle, color = if (pack.id == "PURE") Color(0xFF596273) else Color.White.copy(alpha = 0.62f), fontSize = 9.sp, maxLines = 1)
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf(pack.design.backgroundColor, pack.design.panelColor, pack.design.accentColor).forEach { swatch ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(Color(swatch))
+                )
+            }
+        }
     }
 }
 
