@@ -692,7 +692,9 @@ fun iWayApp(incomingUri: Uri?) {
                         remoteTracks = remoteTracks,
                         remoteLoading = remoteLoading,
                         remoteError = remoteError,
+                        downloadingCloudUri = downloadingCloudUri,
                         onRefreshRemote = { refreshRemoteTracks() },
+                        onDownloadCloudTrack = { downloadCloudTrack(it) },
                         onDeleteTracks = { deleteLocalTracks(it) },
                         selectedTrack = selectedTrack,
                         isPlaying = isPlaying,
@@ -783,7 +785,7 @@ fun MainNavigation(
                 AppTab.LIBRARY -> LibraryScreen(
                     tracks, favoriteTracks, uploadingTrackUri, onUploadTrack,
                     remoteTracks, remoteLoading, remoteError, downloadingCloudUri,
-                    onRefreshRemote, ::downloadCloudTrack,
+                    onRefreshRemote, onDownloadCloudTrack,
                     onDeleteTracks, selectedTrack, onPlayTrack, onAddTrack
                 )
 
@@ -1117,7 +1119,9 @@ fun LibraryScreen(
     remoteTracks: List<Track>,
     remoteLoading: Boolean,
     remoteError: String?,
+    downloadingCloudUri: String?,
     onRefreshRemote: () -> Unit,
+    onDownloadCloudTrack: (Track) -> Unit,
     onDeleteTracks: (List<Track>) -> Unit,
     selectedTrack: Track?,
     onPlayTrack: (Track) -> Unit,
