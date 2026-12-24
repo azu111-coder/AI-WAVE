@@ -51,16 +51,22 @@ def clean(value):
     return re.sub(r"\\s+", " ", html.unescape(re.sub(r"<[^>]*>", "", str(value or "")))).strip()
 
 def search_items():
-    # The broad search is only a candidate list; each item's exact license is checked again.
+    # Search several pages. The search index's licenseurl field is often absent or stale,
+    # so it is NOT used as a filter; the canonical item metadata is checked below.
     query = 'mediatype:audio AND (subject:music OR title:music)'
-    params = urllib.parse.urlencode({
-        "q": query, "fl[]": ["identifier", "title", "licenseurl", "downloads"],
-        "sort[]": "downloads desc", "rows": "250", "page": "1", "output": "json"
-    }, doseq=True)
-    _, raw = request(IA_SEARCH + "?" + params)
-    payload = json.loads(raw)
-    docs = payload.get("response", {}).get("docs", [])
-    print(f"Internet Archive returned {len(docs)} candidate audio items.", flush=True)
+    docs = []
+    for page in range(1, 5):
+        params = urllib.parse.urlencode({
+            "q": query, "fl[]": ["identifier", "title", "downloads"],
+            "sort[]": "downloads desc", "rows": "250", "page": str(page), "output": "json"
+        }, doseq=True)
+        _, raw = request(IA_SEARCH + "?" + params)
+        payload = json.loads(raw)
+        batch = payload.get("response", {}).get("docs", [])
+        docs.extend(batch)
+        print(f"Internet Archive search page {page}: {len(batch)} candidates.", flush=True)
+        if len(batch) < 250:
+            break
     return docs
 
 def discover():
@@ -68,8 +74,7 @@ def discover():
     seen = set()
     for doc in search_items():
         identifier = doc.get("identifier")
-        license_url = (doc.get("licenseurl") or "").strip().lower()
-        if not identifier or identifier in seen or license_url not in ALLOWED_LICENSES:
+        if not identifier or identifier in seen:
             continue
         seen.add(identifier)
         _, raw = request(IA_METADATA + urllib.parse.quote(identifier, safe=""))
