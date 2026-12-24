@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -33,18 +34,21 @@ fun OpenGlRadialVisualizer(
     accentBlue: Float
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
-    val view = androidx.compose.runtime.remember {
-        GLSurfaceViewHolder.create().apply {
+    val context = LocalContext.current
+    val renderer = androidx.compose.runtime.remember(accentRed, accentGreen, accentBlue) {
+        RadialGlRenderer(accentRed, accentGreen, accentBlue)
+    }
+    val view = androidx.compose.runtime.remember(context, renderer) {
+        GLSurfaceView(context).apply {
             setEGLContextClientVersion(3)
             setPreserveEGLContextOnPause(true)
-            setRenderer(RadialGlRenderer(accentRed, accentGreen, accentBlue))
+            setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }
     }
-    val renderer = view.tag as? RadialGlRenderer
 
     DisposableEffect(view, lifecycleOwner, sessionId, isPlaying) {
-        val target = (view.getTag(R.id.iway_gl_renderer) as? RadialGlRenderer)
+        val target = renderer
         val subscription = AudioCaptureManager.subscribe(sessionId, AudioCaptureManager.Listener { _, fft ->
             if (fft != null && fft.size >= 128) {
                 val values = FloatArray(64) { i -> (fft[i * 2].toInt() and 0xff) / 88f }
@@ -71,10 +75,6 @@ fun OpenGlRadialVisualizer(
     AndroidView(factory = { view }, modifier = modifier, update = { })
 }
 
-private object GLSurfaceViewHolder {
-    fun create(): GLSurfaceView = object : GLSurfaceView(androidx.compose.ui.platform.LocalContext.current) {}
-}
-
 private class RadialGlRenderer(
     private val red: Float,
     private val green: Float,
@@ -89,7 +89,9 @@ private class RadialGlRenderer(
     private var vertexBuffer: FloatBuffer? = null
     private var width = 1
     private var height = 1
-    private val vertices = FloatArray(128 * 2 * 6 * 6)
+    private val vertices = FloatArray(128 * 2 * 12 + 96 * 2 * 12)
+    private val buffer: FloatBuffer = ByteBuffer.allocateDirect(vertices.size * 4)
+        .order(ByteOrder.nativeOrder()).asFloatBuffer()
 
     fun submit(values: FloatArray) { latest.set(values) }
     fun setPlaying(value: Boolean) { playing = value }
@@ -144,7 +146,7 @@ private class RadialGlRenderer(
             smooth[i] += (desired - smooth[i]) * speed
         }
 
-        val data = FloatArray(128 * 2 * 6 * 6)
+        val data = vertices
         var p = 0
         val aspectX = height.toFloat() / width.toFloat()
         val aspectY = 1f
@@ -165,8 +167,9 @@ private class RadialGlRenderer(
         // Three thin concentric circles around the centre.
         p = putCircle(data, p, core * 1.27f, 0.24f, aspectX)
         p = putCircle(data, p, core * (0.94f + smooth[2] * response * 0.12f), 0.78f, aspectX)
-        val buffer = ByteBuffer.allocateDirect(p * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-        buffer.put(data, 0, p).position(0)
+        buffer.clear()
+        buffer.put(data, 0, p)
+        buffer.position(0)
         GLES30.glUseProgram(program)
         GLES30.glEnableVertexAttribArray(positionHandle)
         GLES30.glEnableVertexAttribArray(colorHandle)
