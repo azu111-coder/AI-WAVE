@@ -41,6 +41,17 @@ fun AudioReactiveRays(
     style: VisualizerStyle = VisualizerStyle.RADIAL
 ) {
     val accent = LocalPlayerDesign.current.accent
+    if (style == VisualizerStyle.RADIAL) {
+        OpenGlRadialVisualizer(
+            modifier = modifier,
+            sessionId = sessionId,
+            isPlaying = isPlaying,
+            accentRed = accent.red,
+            accentGreen = accent.green,
+            accentBlue = accent.blue
+        )
+        return
+    }
     var bands by remember { mutableStateOf(FloatArray(64)) }
     var waveform by remember { mutableStateOf(FloatArray(256)) }
 
