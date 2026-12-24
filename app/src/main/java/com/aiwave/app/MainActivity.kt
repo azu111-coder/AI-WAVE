@@ -267,6 +267,14 @@ fun iWayApp(incomingUri: Uri?) {
                 pendingDeleteTracks = mediaTracks
                 if (deleted.isNotEmpty()) {
                     tracks.removeAll { it.uri in deleted }
+                    if (selectedTrack?.uri?.let { it in deleted } == true) {
+                        controller?.stop()
+                        selectedTrack = null
+                        isPlaying = false
+                    }
+                    val saved = org.json.JSONArray()
+                    tracks.forEach { track -> saved.put(org.json.JSONObject().put("title", track.title).put("artist", track.artist).put("uri", track.uri.toString())) }
+                    playerPrefs.edit().putString("local_tracks", saved.toString()).apply()
                 }
                 val request = MediaStore.createDeleteRequest(context.contentResolver, mediaUris)
                 deletePermissionLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
