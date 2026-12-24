@@ -1,5 +1,6 @@
 package com.aiwave.app
 
+import android.content.Context
 import android.media.audiofx.Equalizer
 import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
@@ -121,12 +122,12 @@ class PlaybackService : MediaSessionService() {
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
-                enableAudioTrackPlaybackParams: Boolean
+                enableAudioOutputPlaybackParams: Boolean
             ): AudioSink {
                 return DefaultAudioSink.Builder(context)
                     .setAudioProcessors(arrayOf<AudioProcessor>(PcmAudioProcessor()))
                     .setEnableFloatOutput(false)
-                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                     .build()
             }
         }
