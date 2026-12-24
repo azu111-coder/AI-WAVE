@@ -1,173 +1,194 @@
 #!/usr/bin/env python3
-"""Find, license-check, download and optionally upload a small music test pack from Wikimedia Commons."""
+"""Find, verify, download and upload Creative Commons / public-domain audio from Internet Archive."""
 import argparse, csv, html, json, mimetypes, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
-API = "https://commons.wikimedia.org/w/api.php"
+IA_SEARCH = "https://archive.org/advancedsearch.php"
+IA_METADATA = "https://archive.org/metadata/"
 PROJECT_URL = "https://czapaetcunoiqjeoiobl.supabase.co"
 BUCKET = "music"
 MAX_TRACKS = 50
 MAX_TOTAL = 300 * 1024 * 1024
 MAX_FILE = 25 * 1024 * 1024
-ALLOWED_EXT = {".ogg", ".mp3", ".flac", ".wav", ".m4a"}
-# Exact allow-list: exclude NC and ND licenses. CC BY / BY-SA permit redistribution,
-# and CC0/Public Domain are also acceptable. Attribution is retained in the manifest.
+ALLOWED_EXT = {".mp3", ".ogg", ".flac", ".wav", ".m4a"}
 ALLOWED_LICENSES = {
-    "CC BY 4.0", "CC BY-SA 4.0", "CC0 1.0", "Public domain",
-    "CC BY 3.0", "CC BY-SA 3.0", "CC0"
+    "http://creativecommons.org/licenses/by/4.0/",
+    "https://creativecommons.org/licenses/by/4.0/",
+    "http://creativecommons.org/licenses/by-sa/4.0/",
+    "https://creativecommons.org/licenses/by-sa/4.0/",
+    "http://creativecommons.org/licenses/by/3.0/",
+    "https://creativecommons.org/licenses/by/3.0/",
+    "http://creativecommons.org/licenses/by-sa/3.0/",
+    "https://creativecommons.org/licenses/by-sa/3.0/",
+    "http://creativecommons.org/publicdomain/zero/1.0/",
+    "https://creativecommons.org/publicdomain/zero/1.0/",
 }
-QUERIES = [
-    "ambient music",
-    "electronic music",
-    "instrumental music",
-    "rock music",
-    "jazz music",
-    "classical music",
-    "experimental music",
-    "synth music",
-]
-UA = "iWayMusicTestPack/1.0 (licensed music test upload; contact via Wikimedia Commons)"
+UA = "iWayMusicTestPack/2.0 (licensed audio retrieval)"
 
-def http(url, data=None, headers=None, method=None, retries=8):
-    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
-    for n in range(retries):
+def request(url, data=None, headers=None, method=None, retries=4):
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": UA, **(headers or {})}, method=method)
+    for attempt in range(retries):
         try:
-            with urllib.request.urlopen(req, timeout=90) as r:
-                return r.status, r.read()
-        except urllib.error.HTTPError as e:
-            body = e.read()
-            if e.code not in (429, 500, 502, 503, 504) or n == retries - 1:
-                raise RuntimeError(f"HTTP {e.code}: {body[:300].decode('utf-8','replace')}")
-            retry_after = e.headers.get("Retry-After")
-            delay = min(90, int(retry_after)) if retry_after and retry_after.isdigit() else min(90, 5 * (2 ** n))
-            print(f"Temporary HTTP {e.code}; retrying in {delay}s ({n+1}/{retries-1})...", flush=True)
+            with urllib.request.urlopen(req, timeout=120) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as exc:
+            body = exc.read(400)
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == retries - 1:
+                raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlparse(url).netloc}: {body[:180].decode('utf-8','replace')}")
+            retry_after = exc.headers.get("Retry-After")
+            delay = min(45, int(retry_after)) if retry_after and retry_after.isdigit() else 4 * (attempt + 1)
+            print(f"Temporary HTTP {exc.code}; waiting {delay}s before retry {attempt+1}/{retries-1}", flush=True)
             time.sleep(delay)
-            continue
-        except (urllib.error.URLError, TimeoutError) as e:
-            if n == retries - 1: raise RuntimeError(f"Network error: {e}")
-            delay = min(90, 5 * (2 ** n))
-            print(f"Temporary network error; retrying in {delay}s...", flush=True)
-            time.sleep(delay)
-            continue
+        except (urllib.error.URLError, TimeoutError) as exc:
+            if attempt == retries - 1:
+                raise RuntimeError(f"Network error: {exc}")
+            time.sleep(4 * (attempt + 1))
     raise RuntimeError("Request retries exhausted")
 
-def api(params):
-    q = urllib.parse.urlencode({"format":"json", "formatversion":2, **params})
-    _, raw = http(API + "?" + q, headers={"User-Agent":UA})
-    return json.loads(raw)
+def clean(value):
+    if isinstance(value, list):
+        value = ", ".join(str(x) for x in value)
+    return re.sub(r"\\s+", " ", html.unescape(re.sub(r"<[^>]*>", "", str(value or "")))).strip()
 
-def plain(value):
-    if not value: return ""
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]*>", "", str(value)))).strip()
+def search_items():
+    # The broad search is only a candidate list; each item's exact license is checked again.
+    query = 'mediatype:audio AND licenseurl:http*creativecommons.org/licenses/*'
+    params = urllib.parse.urlencode({
+        "q": query, "fl[]": ["identifier", "title", "licenseurl", "downloads"],
+        "sort[]": "downloads desc", "rows": "250", "page": "1", "output": "json"
+    }, doseq=True)
+    _, raw = request(IA_SEARCH + "?" + params)
+    payload = json.loads(raw)
+    docs = payload.get("response", {}).get("docs", [])
+    print(f"Internet Archive returned {len(docs)} candidate audio items.", flush=True)
+    return docs
 
 def discover():
-    found = {}
-    for query in QUERIES:
-        data = api({
-            "action":"query", "generator":"search", "gsrsearch":query,
-            "gsrnamespace":6, "gsrlimit":50,
-            "prop":"imageinfo|categories", "iiprop":"url|size|extmetadata",
-            "cllimit":50
+    found = []
+    seen = set()
+    for doc in search_items():
+        identifier = doc.get("identifier")
+        license_url = (doc.get("licenseurl") or "").strip().lower()
+        if not identifier or identifier in seen or license_url not in ALLOWED_LICENSES:
+            continue
+        seen.add(identifier)
+        _, raw = request(IA_METADATA + urllib.parse.quote(identifier, safe=""))
+        item = json.loads(raw)
+        meta = item.get("metadata", {})
+        item_license = str(meta.get("licenseurl", license_url)).strip().lower()
+        if item_license not in ALLOWED_LICENSES:
+            continue
+        creator = clean(meta.get("creator")) or "Unknown author"
+        title = clean(meta.get("title")) or identifier
+        files = item.get("files", [])
+        audio_files = []
+        for entry in files:
+            name = entry.get("name", "")
+            ext = Path(name).suffix.lower()
+            if ext not in ALLOWED_EXT or entry.get("source") != "original":
+                continue
+            if entry.get("private") == "true":
+                continue
+            try:
+                size = int(entry.get("size", 0))
+            except (TypeError, ValueError):
+                continue
+            if size < 100_000 or size > MAX_FILE:
+                continue
+            audio_files.append((0 if ext == ".mp3" else 1, size, name, ext))
+        if not audio_files:
+            continue
+        audio_files.sort()
+        _, size, original_name, ext = audio_files[0]
+        safe_title = re.sub(r"[^A-Za-z0-9._-]+", "_", title).strip("_.")[:90] or identifier
+        safe_creator = re.sub(r"[^A-Za-z0-9._-]+", "_", creator).strip("_.")[:40]
+        filename = f"{safe_creator}_{safe_title}{ext}" if safe_creator else f"{safe_title}{ext}"
+        filename = filename[:150]
+        found.append({
+            "identifier": identifier, "filename": filename, "archive_name": original_name,
+            "title": title, "artist": creator, "license": item_license,
+            "source_url": f"https://archive.org/details/{identifier}",
+            "download_url": "https://archive.org/download/" + urllib.parse.quote(identifier, safe="") + "/" + urllib.parse.quote(original_name, safe="/"),
+            "size": size
         })
-        pages = data.get("query", {}).get("pages", [])
-        for page in pages:
-            title = page.get("title","")
-            ext = Path(title).suffix.lower()
-            if ext not in ALLOWED_EXT or title in found: continue
-            cats = [c.get("title","") for c in page.get("categories",[])]
-            if any("License review needed" in c for c in cats): continue
-            infos = page.get("imageinfo") or []
-            if not infos: continue
-            info = infos[0]
-            size = int(info.get("size",0))
-            if size <= 100_000 or size > MAX_FILE: continue
-            meta = info.get("extmetadata",{})
-            license_name = plain((meta.get("LicenseShortName") or {}).get("value"))
-            if license_name not in ALLOWED_LICENSES: continue
-            file_url = info.get("url")
-            if not file_url or not file_url.startswith("https://"): continue
-            artist = plain((meta.get("Artist") or {}).get("value")) or "Unknown author"
-            desc = plain((meta.get("ImageDescription") or {}).get("value"))
-            title_text = title.split(":",1)[-1]
-            title_text = re.sub(r"\.(ogg|mp3|flac|wav|m4a)$","",title_text,flags=re.I)
-            page_url = "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(title.replace(" ","_"), safe=":_()'!,.-")
-            found[title] = {
-                "filename": re.sub(r"[^A-Za-z0-9._-]+","_",title_text).strip("_") + ext,
-                "title": title_text, "artist": artist, "license": license_name,
-                "source_url": page_url, "download_url": file_url, "size": size,
-                "description": desc
-            }
-            if len(found) >= MAX_TRACKS: return list(found.values())
-        time.sleep(0.25)
-    return list(found.values())
+        if len(found) >= MAX_TRACKS:
+            break
+        time.sleep(0.2)
+    if sum(t["size"] for t in found) > MAX_TOTAL:
+        chosen, used = [], 0
+        for track in sorted(found, key=lambda x: x["size"]):
+            if used + track["size"] <= MAX_TOTAL:
+                chosen.append(track); used += track["size"]
+            if len(chosen) == MAX_TRACKS:
+                break
+        found = chosen
+    return found
 
 def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--dry-run", action="store_true")
-    args = p.parse_args()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
     tracks = discover()
     if len(tracks) < 10:
-        raise RuntimeError(f"Only {len(tracks)} suitable tracks found. Stopping rather than uploading an undersized/unvetted pack.")
-    tracks = tracks[:MAX_TRACKS]
+        raise RuntimeError(f"Only {len(tracks)} verified, downloadable tracks found; stopping safely.")
     total = sum(t["size"] for t in tracks)
-    if total > MAX_TOTAL:
-        tracks.sort(key=lambda t:t["size"])
-        chosen=[]; used=0
-        for t in tracks:
-            if used+t["size"] <= MAX_TOTAL:
-                chosen.append(t); used += t["size"]
-            if len(chosen)==MAX_TRACKS: break
-        tracks, total = chosen, used
-    print(f"Found {len(tracks)} Commons tracks with approved licenses; {total/1024/1024:.1f} MiB total.")
-    for t in tracks:
-        print(f"- {t['artist']} — {t['title']} | {t['license']} | {t['size']/1024/1024:.2f} MiB")
+    print(f"Verified {len(tracks)} tracks with approved licenses; {total/1024/1024:.1f} MiB total.", flush=True)
+    for track in tracks:
+        print(f"- {track['artist']} — {track['title']} | {track['license'].split('/')[-3]} | {track['size']/1024/1024:.2f} MiB")
     if args.dry_run:
         print("DRY RUN: no downloads or uploads.")
         return
 
     root = Path("music-test-pack")
     root.mkdir(exist_ok=True)
-    manifest = []
-    downloaded=[]
-    for i,t in enumerate(tracks,1):
-        filename = t["filename"]
-        path = root / filename
-        if path.exists(): filename = f"{i:02d}_{filename}"; path = root / filename
-        time.sleep(3)
-        _, raw = http(t["download_url"], headers={"User-Agent":UA})
-        if len(raw) != t["size"] or len(raw) > MAX_FILE:
-            raise RuntimeError(f"Downloaded size mismatch/limit for {t['title']}")
+    manifest_rows, downloaded = [], []
+    for index, track in enumerate(tracks, 1):
+        path = root / track["filename"]
+        if path.exists():
+            path = root / f"{index:02d}_{track['filename']}"
+        time.sleep(1.5)
+        _, raw = request(track["download_url"])
+        if len(raw) != track["size"] or len(raw) > MAX_FILE:
+            raise RuntimeError(f"File size check failed for {track['title']}: expected {track['size']}, got {len(raw)}")
         path.write_bytes(raw)
-        t["filename"] = filename
-        manifest.append({k:t[k] for k in ("filename","title","artist","license","source_url")})
-        downloaded.append((path,t))
-        print(f"Downloaded {i}/{len(tracks)}: {filename}")
+        track["filename"] = path.name
+        manifest_rows.append({k: track[k] for k in ("filename", "title", "artist", "license", "source_url")})
+        downloaded.append((path, track))
+        print(f"Downloaded {index}/{len(tracks)}: {path.name}", flush=True)
 
-    with (root/"manifest.csv").open("w",encoding="utf-8",newline="") as f:
-        writer=csv.DictWriter(f,fieldnames=["filename","title","artist","license","source_url"])
-        writer.writeheader(); writer.writerows(manifest)
+    manifest_path = root / "manifest.csv"
+    with manifest_path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=["filename", "title", "artist", "license", "source_url"])
+        writer.writeheader(); writer.writerows(manifest_rows)
 
-    key=os.environ.get("SUPABASE_SERVICE_ROLE_KEY","")
-    if not key: raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY secret is missing")
-    headers={"apikey":key,"Authorization":f"Bearer {key}","x-upsert":"false"}
-    uploaded=0
-    for path,t in downloaded:
-        url=f"{PROJECT_URL}/storage/v1/object/{BUCKET}/"+urllib.parse.quote(path.name,safe="")
-        h=dict(headers); h["Content-Type"]=mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+    if not key:
+        raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY secret is missing")
+    base_headers = {"apikey": key, "Authorization": f"Bearer {key}", "x-upsert": "false"}
+    uploaded = 0
+    for path, track in downloaded:
+        url = f"{PROJECT_URL}/storage/v1/object/{BUCKET}/" + urllib.parse.quote(path.name, safe="")
+        headers = dict(base_headers)
+        headers["Content-Type"] = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         try:
-            status,_=http(url,data=path.read_bytes(),headers=h,method="POST")
-            uploaded+=1
-            print(f"Uploaded: {path.name}")
-        except RuntimeError as e:
-            if "HTTP 409" in str(e) or "already exists" in str(e).lower():
-                print(f"Already exists, skipped: {path.name}")
-            else: raise
-    murl=f"{PROJECT_URL}/storage/v1/object/{BUCKET}/metadata/manifest.csv"
-    mh=dict(headers); mh["Content-Type"]="text/csv; charset=utf-8"; mh["x-upsert"]="true"
-    http(murl,data=(root/"manifest.csv").read_bytes(),headers=mh,method="POST")
-    print(f"Done. Uploaded or verified {len(downloaded)} tracks; new uploads: {uploaded}. Attribution manifest stored.")
+            request(url, data=path.read_bytes(), headers=headers, method="POST")
+            uploaded += 1
+            print(f"Uploaded: {path.name}", flush=True)
+        except RuntimeError as exc:
+            if "HTTP 409" in str(exc) or "already exists" in str(exc).lower():
+                print(f"Already exists, skipped: {path.name}", flush=True)
+            else:
+                raise
+    manifest_url = f"{PROJECT_URL}/storage/v1/object/{BUCKET}/metadata/manifest.csv"
+    manifest_headers = dict(base_headers)
+    manifest_headers["Content-Type"] = "text/csv; charset=utf-8"
+    manifest_headers["x-upsert"] = "true"
+    request(manifest_url, data=manifest_path.read_bytes(), headers=manifest_headers, method="POST")
+    print(f"UPLOAD_COMPLETE: {len(downloaded)} verified tracks processed; {uploaded} newly uploaded. Manifest saved.", flush=True)
 
-if __name__=="__main__":
-    try: main()
-    except Exception as e:
-        print(f"ERROR: {e}",file=sys.stderr); sys.exit(1)
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        sys.exit(1)
