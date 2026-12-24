@@ -15,12 +15,11 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Media3 output tap, following the BaseAudioProcessor pattern used by Starman Sound
- * and MeetMusic. PCM is analysed inside ExoPlayer's decoded audio path and forwarded
- * unchanged in timing; no microphone, AudioRecord, or Android Visualizer API is used.
+ * Media3 output tap. Decoded PCM is analysed inside ExoPlayer's audio path.
+ * No microphone, AudioRecord, or Android Visualizer API is used.
  *
  * The sink receives stereo PCM16. Mono and float decoder output are converted safely.
- * Analysis is best-effort and is never allowed to interrupt the playback path.
+ * Analysis is best-effort and must never interrupt playback.
  */
 @androidx.media3.common.util.UnstableApi
 class PcmAudioProcessor : BaseAudioProcessor() {
@@ -33,35 +32,15 @@ class PcmAudioProcessor : BaseAudioProcessor() {
     private var samplesSeen = 0
     private var samplesSinceFrame = 0
 
-    // FFT is deliberately kept off Media3's audio thread. The audio thread only
-    // copies the newest 1024-sample window into this single-slot mailbox.
+    // Single-slot mailbox: audio thread replaces stale frames instead of queuing latency.
     private val analysisLock = Object()
     private val pendingSamples = FloatArray(FFT_SIZE)
     private val workerSamples = FloatArray(FFT_SIZE)
-    @Volatile private var workerStopped = false
+    @Volatile private var workerStopped = true
     private var analysisPending = false
-    private val analysisWorker = Thread({
-        while (!workerStopped) {
-            try {
-                synchronized(analysisLock) {
-                    while (!analysisPending && !workerStopped) analysisLock.wait()
-                    if (workerStopped) return@Thread
-                    pendingSamples.copyInto(workerSamples)
-                    analysisPending = false
-                }
-                publishAnalysis(workerSamples)
-            } catch (_: InterruptedException) {
-                if (workerStopped) return@Thread
-            } catch (_: Exception) {
-                // Visual analysis must never affect playback.
-            }
-        }
-    }, "iWay-FFT-Analysis").apply {
-        isDaemon = true
-        priority = Thread.NORM_PRIORITY - 1
-        start()
-    }
+    private var analysisWorker: Thread? = null
 
+    // Scratch arrays are exclusively owned by the analysis worker.
     private val real = DoubleArray(FFT_SIZE)
     private val imaginary = DoubleArray(FFT_SIZE)
     private val window = DoubleArray(FFT_SIZE)
@@ -86,9 +65,61 @@ class PcmAudioProcessor : BaseAudioProcessor() {
 
         inputChannels = inputAudioFormat.channelCount
         inputEncoding = inputAudioFormat.encoding
+        startAnalysisWorker()
 
-        // Keep the output format predictable for AudioTrack on all supported devices.
         return AudioFormat(inputAudioFormat.sampleRate, 2, C.ENCODING_PCM_16BIT)
+    }
+
+    private fun startAnalysisWorker() {
+        synchronized(analysisLock) {
+            if (analysisWorker?.isAlive == true) return
+            workerStopped = false
+            analysisWorker = Thread({
+                while (!workerStopped) {
+                    try {
+                        synchronized(analysisLock) {
+                            while (!analysisPending && !workerStopped) analysisLock.wait()
+                            if (workerStopped) return@Thread
+                            pendingSamples.copyInto(workerSamples)
+                            analysisPending = false
+                        }
+                        publishAnalysis(workerSamples)
+                    } catch (_: InterruptedException) {
+                        if (workerStopped) return@Thread
+                    } catch (_: Exception) {
+                        // Visual analysis must never affect playback.
+                    }
+                }
+            }, "iWay-FFT-Analysis").apply {
+                isDaemon = true
+                priority = Thread.NORM_PRIORITY - 1
+                start()
+            }
+        }
+    }
+
+    private fun stopAnalysisWorker() {
+        val worker = synchronized(analysisLock) {
+            workerStopped = true
+            analysisPending = false
+            analysisLock.notifyAll()
+            analysisWorker
+        }
+        worker?.interrupt()
+        if (worker != null && worker !== Thread.currentThread()) {
+            try {
+                // FFT and listener delivery are bounded; reset is a lifecycle operation,
+                // not part of the per-buffer playback hot path.
+                worker.join()
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
+        synchronized(analysisLock) {
+            if (analysisWorker === worker && worker?.isAlive != true) {
+                analysisWorker = null
+            }
+        }
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -101,29 +132,8 @@ class PcmAudioProcessor : BaseAudioProcessor() {
         val start = input.position()
         val output = replaceOutputBuffer(frameCount * 4).order(ByteOrder.LITTLE_ENDIAN)
 
-        // Tap decoded PCM into a rolling window. FFT runs at a fixed hop interval,
-        // independent of how Media3 divides decoder buffers.
-        for (frame in 0 until frameCount) {
-            val offset = start + frame * bytesPerInputFrame
-            val mono = if (inputChannels == 1) {
-                readSample(input, offset)
-            } else {
-                (readSample(input, offset) +
-                 readSample(input, offset + bytesPerSample)) * 0.5f
-            }
-
-            sampleRing[writeIndex] = mono
-            writeIndex = (writeIndex + 1) % FFT_SIZE
-            samplesSeen++
-            samplesSinceFrame++
-
-            if (samplesSeen >= FFT_SIZE && samplesSinceFrame >= HOP_SIZE) {
-                samplesSinceFrame = 0
-                enqueueLatestAnalysisFrame()
-            }
-        }
-
-        // Forward every decoded frame as stereo PCM16; mono is duplicated.
+        // One pass only: read each decoded sample once, write PCM16 output, and tap mono
+        // samples into the FFT ring. This keeps avoidable work off Media3's audio thread.
         for (frame in 0 until frameCount) {
             val offset = start + frame * bytesPerInputFrame
             val left: Float
@@ -136,8 +146,20 @@ class PcmAudioProcessor : BaseAudioProcessor() {
                 left = readSample(input, offset)
                 right = readSample(input, offset + bytesPerSample)
             }
+
             output.putShort(toPcm16(left))
             output.putShort(toPcm16(right))
+
+            val mono = if (inputChannels == 1) left else (left + right) * 0.5f
+            sampleRing[writeIndex] = mono
+            writeIndex = (writeIndex + 1) % FFT_SIZE
+            samplesSeen++
+            samplesSinceFrame++
+
+            if (samplesSeen >= FFT_SIZE && samplesSinceFrame >= HOP_SIZE) {
+                samplesSinceFrame = 0
+                enqueueLatestAnalysisFrame()
+            }
         }
 
         inputBuffer.position(inputBuffer.limit())
@@ -155,9 +177,8 @@ class PcmAudioProcessor : BaseAudioProcessor() {
         (value.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
 
     private fun enqueueLatestAnalysisFrame() {
-        // Never wait for FFT. If analysis is behind, replace the pending frame
-        // instead of building a queue of stale frames and visible latency.
         synchronized(analysisLock) {
+            if (workerStopped) return
             for (i in 0 until FFT_SIZE) {
                 pendingSamples[i] = sampleRing[(writeIndex + i) % FFT_SIZE]
             }
@@ -167,15 +188,12 @@ class PcmAudioProcessor : BaseAudioProcessor() {
     }
 
     private fun publishAnalysis(samples: FloatArray) {
-        // This method runs only on iWay-FFT-Analysis, never on Media3's audio thread.
         for (i in 0 until FFT_SIZE) {
             real[i] = samples[i].toDouble() * window[i]
             imaginary[i] = 0.0
         }
         fft(real, imaginary)
 
-        // Compress the full FFT into 64 logarithmic frequency bands. The UI consumes
-        // real/imaginary byte pairs, so each band is encoded in the real component.
         val spectrum = ByteArray(BAND_COUNT * 2)
         for (band in 0 until BAND_COUNT) {
             val startBin = maxOf(1, floor(2.0.pow(band.toDouble() / BAND_COUNT * 9.0)).toInt())
@@ -196,7 +214,6 @@ class PcmAudioProcessor : BaseAudioProcessor() {
             spectrum[band * 2 + 1] = 0
         }
 
-        // A 256-sample waveform window is enough for the circular waveform scene.
         val wave = ByteArray(WAVEFORM_SIZE)
         val waveStart = FFT_SIZE - WAVEFORM_SIZE
         for (i in 0 until WAVEFORM_SIZE) {
@@ -233,7 +250,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
                 var wi = 0.0
                 for (k in 0 until length / 2) {
                     val even = start + k
-                    val odd = even + length / 2
+                    val odd = start + k + length / 2
                     val tr = re[odd] * wr - im[odd] * wi
                     val ti = re[odd] * wi + im[odd] * wr
                     re[odd] = re[even] - tr
@@ -252,14 +269,16 @@ class PcmAudioProcessor : BaseAudioProcessor() {
 
     override fun onFlush() {
         sampleRing.fill(0f)
-// FFT scratch arrays are owned by the worker; do not mutate them here.
         writeIndex = 0
         samplesSeen = 0
         samplesSinceFrame = 0
         synchronized(analysisLock) { analysisPending = false }
     }
 
-    override fun onReset() = onFlush()
+    override fun onReset() {
+        stopAnalysisWorker()
+        onFlush()
+    }
 
     companion object {
         private const val FFT_SIZE = 1024
