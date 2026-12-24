@@ -26,9 +26,11 @@ object AudioCaptureManager {
 
     internal fun publish(sessionId: Int, waveform: ByteArray?, fft: ByteArray?) {
         if (sessionId <= 0) return
-        listeners.entries.toList().forEach { (id, listener) ->
+        // PcmAudioProcessor creates a fresh frame and never mutates it after publish.
+        // Deliver synchronously without allocating a snapshot list or cloned arrays.
+        listeners.forEach { (id, listener) ->
             if (listenerSessions[id] == sessionId) {
-                try { listener.onAudioData(waveform?.clone(), fft?.clone()) }
+                try { listener.onAudioData(waveform, fft) }
                 catch (_: Exception) { /* Analysis must never interrupt playback. */ }
             }
         }
