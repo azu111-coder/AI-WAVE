@@ -52,7 +52,7 @@ def clean(value):
 
 def search_items():
     # The broad search is only a candidate list; each item's exact license is checked again.
-    query = 'mediatype:audio AND licenseurl:http*creativecommons.org/licenses/*'
+    query = 'mediatype:audio AND (subject:music OR title:music)'
     params = urllib.parse.urlencode({
         "q": query, "fl[]": ["identifier", "title", "licenseurl", "downloads"],
         "sort[]": "downloads desc", "rows": "250", "page": "1", "output": "json"
