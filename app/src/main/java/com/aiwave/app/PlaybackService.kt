@@ -1,12 +1,7 @@
 package com.aiwave.app
 
 import android.media.audiofx.Equalizer
-import android.content.Context
 import androidx.media3.common.Player
-import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -116,23 +111,7 @@ class PlaybackService : MediaSessionService() {
 
         // Keep Media3's default audio output path for reliable playback.
         // Visual analysis must remain isolated from the playback pipeline.
-        // Insert a transparent PCM observer before the normal AudioTrack output.
-        // The processor forwards every source byte unchanged; it only publishes
-        // a small FFT frame for the home-screen radial rays.
-        val renderersFactory = object : DefaultRenderersFactory(this) {
-            override fun buildAudioSink(
-                context: Context,
-                enableFloatOutput: Boolean,
-                enableAudioOutputPlaybackParams: Boolean
-            ): AudioSink {
-                return DefaultAudioSink.Builder(context)
-                    .setAudioProcessors(arrayOf<AudioProcessor>(PcmAudioProcessor()))
-                    .setEnableFloatOutput(false)
-                    .setEnableAudioTrackPlaybackParams(enableAudioOutputPlaybackParams)
-                    .build()
-            }
-        }
-        val player = ExoPlayer.Builder(this, renderersFactory).build()
+        val player = ExoPlayer.Builder(this).build()
         AudioSessionBridge.sessionId = player.audioSessionId
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
