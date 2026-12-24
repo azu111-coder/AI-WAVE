@@ -211,6 +211,7 @@ fun iWayApp(incomingUri: Uri?) {
     val remoteTracks = remember { mutableStateListOf<Track>() }
     var remoteLoading by remember { mutableStateOf(false) }
     var remoteError by remember { mutableStateOf<String?>(null) }
+    var downloadingCloudUri by remember { mutableStateOf<String?>(null) }
     var uploadingTrackUri by remember { mutableStateOf<String?>(null) }
     var pendingDeleteTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     val deletePermissionLauncher = rememberLauncherForActivityResult(
@@ -241,7 +242,7 @@ fun iWayApp(incomingUri: Uri?) {
                 .onSuccess { fileName ->
                     Toast.makeText(context, "Загружено в iWay Cloud: $fileName", Toast.LENGTH_LONG).show()
                     remoteLoading = true
-                    runCatching { SupabaseStorage.listAudioTracks() }
+                    runCatching { SupabaseStorage.listAudioTracks(context) }
                         .onSuccess { remoteTracks.clear(); remoteTracks.addAll(it) }
                         .onFailure { remoteError = it.message ?: "Не удалось обновить облако" }
                     remoteLoading = false
@@ -299,11 +300,31 @@ fun iWayApp(incomingUri: Uri?) {
         }
     }
 
+    fun downloadCloudTrack(track: Track) {
+        if (track.uri.scheme == "file") {
+            Toast.makeText(context, "Трек уже сохранён в памяти iWay", Toast.LENGTH_SHORT).show()
+            return
+        }
+        scope.launch {
+            downloadingCloudUri = track.uri.toString()
+            runCatching { SupabaseStorage.downloadAudioTrack(context, track) }
+                .onSuccess { localTrack ->
+                    val index = remoteTracks.indexOfFirst { it.title == track.title }
+                    if (index >= 0) remoteTracks[index] = localTrack
+                    Toast.makeText(context, "Сохранено в iWay: ${track.title}", Toast.LENGTH_LONG).show()
+                }
+                .onFailure { error ->
+                    Toast.makeText(context, error.message ?: "Не удалось скачать трек", Toast.LENGTH_LONG).show()
+                }
+            downloadingCloudUri = null
+        }
+    }
+
     fun refreshRemoteTracks() {
         scope.launch {
             remoteLoading = true
             remoteError = null
-            runCatching { SupabaseStorage.listAudioTracks() }
+            runCatching { SupabaseStorage.listAudioTracks(context) }
                 .onSuccess { result ->
                     remoteTracks.clear()
                     remoteTracks.addAll(result)
@@ -730,7 +751,9 @@ fun MainNavigation(
     remoteTracks: List<Track>,
     remoteLoading: Boolean,
     remoteError: String?,
+    downloadingCloudUri: String?,
     onRefreshRemote: () -> Unit,
+    onDownloadCloudTrack: (Track) -> Unit,
     onDeleteTracks: (List<Track>) -> Unit,
     selectedTrack: Track?,
     isPlaying: Boolean,
@@ -759,8 +782,9 @@ fun MainNavigation(
 
                 AppTab.LIBRARY -> LibraryScreen(
                     tracks, favoriteTracks, uploadingTrackUri, onUploadTrack,
-                    remoteTracks, remoteLoading, remoteError,
-                    onRefreshRemote, onDeleteTracks, selectedTrack, onPlayTrack, onAddTrack
+                    remoteTracks, remoteLoading, remoteError, downloadingCloudUri,
+                    onRefreshRemote, onDownloadCloudTrack = ::downloadCloudTrack,
+                    onDeleteTracks, selectedTrack, onPlayTrack, onAddTrack
                 )
 
                 AppTab.PRESETS -> PresetsScreen(
@@ -1176,7 +1200,26 @@ fun LibraryScreen(
                 }
             }
             itemsIndexed(remoteTracks) { index, track ->
-                TrackRow(track, index + 1, selectedTrack?.uri == track.uri, onClick = { onPlayTrack(track) })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        TrackRow(track, index + 1, selectedTrack?.uri == track.uri, onClick = { onPlayTrack(track) })
+                    }
+                    val savedLocally = track.uri.scheme == "file"
+                    TextButton(
+                        onClick = { if (!savedLocally) onDownloadCloudTrack(track) },
+                        enabled = savedLocally || downloadingCloudUri != track.uri.toString()
+                    ) {
+                        Text(
+                            when {
+                                savedLocally -> "✓ OFFLINE"
+                                downloadingCloudUri == track.uri.toString() -> "…"
+                                else -> "↓ СКАЧАТЬ"
+                            },
+                            color = if (savedLocally) Green else White,
+                            fontSize = 9.sp
+                        )
+                    }
+                }
             }
         }
         if (showDeleteConfirmation) {
