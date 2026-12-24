@@ -69,48 +69,6 @@ fun ThemeEditorScreen(
             }
         }
 
-        EditorSection("ВИД ГЛАВНОГО ПЛЕЕРА", "Выбери расположение и настроение экрана воспроизведения", ink, muted) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    "ORIGINAL" to "Классический — обложка, дорожка и крупные кнопки",
-                    "PURE" to "PURE — чистый монохром и дуговой индикатор",
-                    "NEON" to "Неон — тёмный экран с яркими акцентами",
-                    "MINIMAL" to "Минимализм — компактный и спокойный интерфейс"
-                ).forEach { (style, description) ->
-                    val selected = design.playerStyle == style
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) design.accent.copy(alpha = 0.14f) else design.panel)
-                            .clickable {
-                                onDesignChange(
-                                    when (style) {
-                                        "PURE" -> design.copy(playerStyle = style, backgroundColor = 0xFF101216, panelColor = 0xFF1C222A, accentColor = 0xFFE7E9ED, pixelFont = false, cornerRadius = 24f, themeId = "PURE")
-                                        "NEON" -> design.copy(playerStyle = style, backgroundColor = 0xFF080B14, panelColor = 0xFF151B2B, accentColor = 0xFF39F58A, pixelFont = true, cornerRadius = 16f, themeId = "CYBERPUNK")
-                                        "MINIMAL" -> design.copy(playerStyle = style, backgroundColor = 0xFF08090B, panelColor = 0xFF17191D, accentColor = 0xFFE7E9ED, cornerRadius = 4f, themeId = "MONOLITH")
-                                        else -> design.copy(playerStyle = style)
-                                    }
-                                )
-                            }
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                when (style) {
-                                    "ORIGINAL" -> "КЛАССИЧЕСКИЙ"
-                                    "PURE" -> "PURE"
-                                    "NEON" -> "НЕОН"
-                                    else -> "МИНИМАЛИЗМ"
-                                },
-                                color = ink, fontSize = 11.sp
-                            )
-                            Text(description, color = muted, fontSize = 9.sp)
-                        }
-                        if (selected) Text("✓", color = design.accent, fontSize = 18.sp)
-                    }
-                }
-            }
-        }
 
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(design.cornerRadius.dp)).background(design.panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("ПРЕДПРОСМОТР", color = muted, fontSize = 9.sp, letterSpacing = 2.sp)
@@ -259,7 +217,17 @@ private fun ValueSlider(label: String, value: Float, minimum: Float, maximum: Fl
             Text(label, color = ink, fontSize = 9.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
             Text(valueLabel, color = accent, fontSize = 10.sp)
         }
-        Slider(value = value, onValueChange = onChange, valueRange = minimum..maximum, colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = ink.copy(alpha = 0.18f)))
+        Slider(
+            modifier = Modifier.height(26.dp),
+            value = value,
+            onValueChange = onChange,
+            valueRange = minimum..maximum,
+            colors = SliderDefaults.colors(
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = ink.copy(alpha = 0.18f)
+            )
+        )
     }
 }
 
