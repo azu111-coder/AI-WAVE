@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,11 +70,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.aiwave.app.visualizer.ShowModeScreen
-import com.aiwave.app.visualizer.VisualizerMode
-import com.aiwave.app.visualizer.VisualizerPresets
-import com.aiwave.app.visualizer.VisualizerScreen
-import com.aiwave.app.visualizer.VisualizerSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -96,7 +90,7 @@ data class Track(
 )
 
 enum class AppTab {
-    HOME, SEARCH, LIBRARY, PRESETS, VISUAL, THEMES, SETTINGS
+    HOME, SEARCH, LIBRARY, PRESETS, THEMES, SETTINGS
 }
 
 class MainActivity : ComponentActivity() {
@@ -155,7 +149,6 @@ fun iWayApp(incomingUri: Uri?) {
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var showFullPlayer by remember { mutableStateOf(false) }
-    var showShowMode by remember { mutableStateOf(false) }
     var currentPosition by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
@@ -245,15 +238,6 @@ fun iWayApp(incomingUri: Uri?) {
                 }
             remoteLoading = false
         }
-    }
-
-    var selectedVisualMode by remember {
-        mutableStateOf(VisualizerSettings.loadMode(context))
-    }
-
-    fun changeVisualMode(mode: VisualizerMode) {
-        selectedVisualMode = mode
-        VisualizerSettings.saveMode(context, mode)
     }
 
     fun addTrack(uri: Uri) {
@@ -568,18 +552,6 @@ fun iWayApp(incomingUri: Uri?) {
         ) {
             CompositionLocalProvider(LocalPlayerDesign provides playerDesign) {
             when {
-                showShowMode && selectedTrack != null -> {
-                    ShowModeScreen(
-                        selectedMode = selectedVisualMode,
-                        onModeSelected = { changeVisualMode(it) },
-                        trackTitle = selectedTrack!!.title,
-                        isPlaying = isPlaying,
-                        sessionId = audioSessionId,
-                        onPlayPause = { togglePlayback() },
-                        onExit = { showShowMode = false }
-                    )
-                }
-
                 showFullPlayer && selectedTrack != null -> {
                     FullPlayerScreen(
                         track = selectedTrack!!,
@@ -624,9 +596,6 @@ fun iWayApp(incomingUri: Uri?) {
                         onRefreshRemote = { refreshRemoteTracks() },
                         selectedTrack = selectedTrack,
                         isPlaying = isPlaying,
-                        selectedVisualMode = selectedVisualMode,
-                        onVisualModeSelected = { changeVisualMode(it) },
-                        onOpenShowMode = { showShowMode = true },
                         onAddTrack = {
                             audioPicker.launch(arrayOf("audio/*"))
                         },
@@ -683,9 +652,6 @@ fun MainNavigation(
     onRefreshRemote: () -> Unit,
     selectedTrack: Track?,
     isPlaying: Boolean,
-    selectedVisualMode: VisualizerMode,
-    onVisualModeSelected: (VisualizerMode) -> Unit,
-    onOpenShowMode: () -> Unit,
     onAddTrack: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     onPlayPause: () -> Unit,
@@ -701,7 +667,7 @@ fun MainNavigation(
             tabStateHolder.SaveableStateProvider(selectedTab.name) {
             when (selectedTab) {
                 AppTab.HOME -> HomeScreen(
-                    tracks, selectedTrack, isPlaying,
+                    tracks, selectedTrack, isPlaying, sessionId,
                     onAddTrack, onPlayTrack, onPlayPause, onOpenPlayer
                 )
 
@@ -723,13 +689,6 @@ fun MainNavigation(
                     onPresetSelected = onPresetSelected,
                     onBandChanged = onEqualizerBandChanged
                 )
-
-                AppTab.VISUAL -> VisualizerScreen(
-    selectedMode = selectedVisualMode,
-    onModeSelected = onVisualModeSelected,
-    onOpenShowMode = onOpenShowMode,
-    sessionId = sessionId
-)
 
                 AppTab.THEMES -> ThemeStoreScreen(
                     design = playerDesign,
@@ -759,7 +718,6 @@ fun MainNavigation(
                 AppTab.SEARCH to "ПОИСК",
                 AppTab.LIBRARY to "МЕДИАТЕКА",
                 AppTab.PRESETS to "AUDIO LAB",
-                AppTab.VISUAL to "ВИЗУАЛ",
                 AppTab.THEMES to "THEME STORE",
                 AppTab.SETTINGS to "STUDIO"
             )
@@ -774,7 +732,6 @@ fun MainNavigation(
                             AppTab.SEARCH -> Icons.Filled.Search
                             AppTab.LIBRARY -> Icons.Filled.LibraryMusic
                             AppTab.PRESETS -> Icons.Filled.Tune
-                            AppTab.VISUAL -> Icons.Filled.GraphicEq
                             AppTab.THEMES -> Icons.Filled.Tune
                             AppTab.SETTINGS -> Icons.Filled.Settings
                         }
@@ -827,6 +784,7 @@ fun HomeScreen(
     tracks: List<Track>,
     selectedTrack: Track?,
     isPlaying: Boolean,
+    sessionId: Int,
     onAddTrack: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     onPlayPause: () -> Unit,
@@ -877,42 +835,42 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(155.dp)
+                .height(172.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(
                     Brush.linearGradient(
-                        listOf(
-                            Color(0xFF000000),
-                            Color(0xFF292929),
-                            Color(0xFF000000)
-                        )
+                        listOf(Color(0xFF050607), Color(0xFF171A1C), Color(0xFF050607))
                     )
                 )
-                .padding(18.dp)
         ) {
+            AudioReactiveRays(
+                modifier = Modifier.fillMaxSize(),
+                sessionId = sessionId,
+                isPlaying = isPlaying
+            )
             Column(
-                modifier = Modifier.align(Alignment.BottomStart)
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "ТВОЙ ЗВУК.",
-                    color = White,
-                    fontSize = 24.sp,
+                    "iWΛY",
+                    color = design.accent,
+                    fontSize = 27.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = 2.sp
-                )
-                Text(
-                    "ТВОЙ МИР.",
-                    color = White,
-                    fontSize = 12.sp,
                     letterSpacing = 3.sp
                 )
+                Text(
+                    "SOUND IN MOTION",
+                    color = design.accent.copy(alpha = 0.62f),
+                    fontSize = 8.sp,
+                    letterSpacing = 2.5.sp
+                )
             }
-
             Text(
                 "01 / iWAY",
                 color = MidGray,
-                fontSize = 10.sp,
-                modifier = Modifier.align(Alignment.TopEnd)
+                fontSize = 9.sp,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
             )
         }
 
@@ -1487,9 +1445,9 @@ fun FullPlayerScreen(
                 .clip(RoundedCornerShape((design.cornerRadius + 8f).dp))
                 .background(Color(0xFF050607))
         ) {
-            Audio3DScene(
+            AudioReactiveRays(
                 modifier = Modifier.fillMaxSize(),
-                audioSessionId = audioSessionId,
+                sessionId = audioSessionId,
                 isPlaying = isPlaying
             )
             // Circular track progress: a separate Compose layer, independent
@@ -1716,7 +1674,6 @@ fun FullPlayerScreen(
                 Triple(AppTab.SEARCH, "SEARCH", Icons.Filled.Search),
                 Triple(AppTab.LIBRARY, "LIBRARY", Icons.Filled.LibraryMusic),
                 Triple(AppTab.PRESETS, "AUDIO", Icons.Filled.Tune),
-                Triple(AppTab.VISUAL, "VISUAL", Icons.Filled.GraphicEq),
                 Triple(AppTab.SETTINGS, "STUDIO", Icons.Filled.Settings)
             ).forEach { (tab, label, icon) ->
                 Column(
