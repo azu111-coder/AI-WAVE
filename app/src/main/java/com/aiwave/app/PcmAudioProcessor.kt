@@ -28,6 +28,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
     private val imaginary = DoubleArray(FFT_SIZE)
     private val waveform = ByteArray(FFT_SIZE)
     private val fftFrame = FloatArray(FFT_SIZE)
+    private var sampleWriteIndex = 0
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
         if (inputAudioFormat.channelCount !in 1..2 ||
@@ -54,17 +55,18 @@ class PcmAudioProcessor : BaseAudioProcessor() {
         val start = input.position()
         val output = replaceOutputBuffer(frameCount * 4).order(ByteOrder.LITTLE_ENDIAN)
 
-        // Sample the exact decoded PCM for the visualizer before consuming it.
+        // Tap every decoded sample into a rolling FFT window. This also works when
+        // Media3 splits PCM into chunks smaller than the FFT size.
         try {
-            if (frameCount >= FFT_SIZE) {
-                val stride = frameCount.toDouble() / FFT_SIZE
-                for (i in 0 until FFT_SIZE) {
-                    val frame = (i * stride).toInt().coerceAtMost(frameCount - 1)
-                    val mono = readMonoSample(input, start + frame * bytesPerFrame, bytesPerSample)
-                    fftFrame[i] = mono
-                    waveform[i] = (mono * 127f).toInt().coerceIn(-127, 127).toByte()
+            for (frame in 0 until frameCount) {
+                val mono = readMonoSample(input, start + frame * bytesPerFrame, bytesPerSample)
+                fftFrame[sampleWriteIndex] = mono
+                waveform[sampleWriteIndex] = (mono * 127f).toInt().coerceIn(-127, 127).toByte()
+                sampleWriteIndex++
+                if (sampleWriteIndex == FFT_SIZE) {
+                    sampleWriteIndex = 0
+                    publishSpectrum()
                 }
-                publishSpectrum()
             }
         } catch (_: Exception) {
             // A visualizer error must never interrupt the audio path.
@@ -176,6 +178,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
         imaginary.fill(0.0)
         fftFrame.fill(0f)
         waveform.fill(0)
+        sampleWriteIndex = 0
     }
 
     override fun onReset() = onFlush()
