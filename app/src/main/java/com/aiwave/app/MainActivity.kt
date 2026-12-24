@@ -591,7 +591,7 @@ fun MainNavigation(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(playerDesign.background)
+            .background(playerDesign.backgroundBrush)
     ) {
         Box(modifier = Modifier.weight(1f)) {
             tabStateHolder.SaveableStateProvider(selectedTab.name) {
@@ -725,7 +725,7 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LocalPlayerDesign.current.background)
+            .background(LocalPlayerDesign.current.backgroundBrush)
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(28.dp))
@@ -871,7 +871,7 @@ fun SearchScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LocalPlayerDesign.current.background)
+            .background(LocalPlayerDesign.current.backgroundBrush)
             .padding(20.dp)
     ) {
         Spacer(Modifier.height(25.dp))
@@ -944,7 +944,7 @@ fun LibraryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LocalPlayerDesign.current.background)
+            .background(LocalPlayerDesign.current.backgroundBrush)
             .padding(20.dp)
     ) {
         Spacer(Modifier.height(25.dp))
@@ -1011,7 +1011,7 @@ fun PresetsScreen(
     onBandChanged: (Int, Int) -> Unit
 ) {
     val presets = listOf("NORMAL", "BASS BOOST", "ROCK", "POP", "JAZZ", "CLASSICAL", "ELECTRONIC", "VOCAL", "TREBLE BOOST")
-    Column(Modifier.fillMaxSize().background(LocalPlayerDesign.current.background).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().background(LocalPlayerDesign.current.backgroundBrush).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
         ScreenTitle("ЭКВАЛАЙЗЕР", "ЭКВАЛАЙЗЕР В РЕАЛЬНОМ ВРЕМЕНИ")
         Spacer(Modifier.height(18.dp))
@@ -1071,7 +1071,7 @@ fun SettingsScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LocalPlayerDesign.current.background)
+            .background(LocalPlayerDesign.current.backgroundBrush)
             .padding(20.dp)
     ) {
         Spacer(Modifier.height(25.dp))
@@ -1345,7 +1345,7 @@ fun FullPlayerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(design.background)
+            .background(design.backgroundBrush)
             .padding(horizontal = 18.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
