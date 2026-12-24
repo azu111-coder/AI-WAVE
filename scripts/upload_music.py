@@ -17,14 +17,14 @@ ALLOWED_LICENSES = {
     "CC BY 3.0", "CC BY-SA 3.0", "CC0"
 }
 QUERIES = [
-    "filetype:audio ambient music",
-    "filetype:audio electronic music",
-    "filetype:audio instrumental music",
-    "filetype:audio rock music",
-    "filetype:audio jazz music",
-    "filetype:audio classical music",
-    "filetype:audio experimental music",
-    "filetype:audio synth music",
+    "ambient music",
+    "electronic music",
+    "instrumental music",
+    "rock music",
+    "jazz music",
+    "classical music",
+    "experimental music",
+    "synth music",
 ]
 UA = "iWayMusicTestPack/1.0 (licensed music test upload; contact via Wikimedia Commons)"
 
