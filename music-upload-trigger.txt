@@ -1,1 +1,1 @@
-PREVIEW: rerun after fixing canonical license metadata lookup.
+UPLOAD_NOW
