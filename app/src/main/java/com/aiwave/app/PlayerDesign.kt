@@ -2,6 +2,7 @@ package com.aiwave.app
 
 import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 data class PlayerDesign(
@@ -19,11 +20,86 @@ data class PlayerDesign(
     val buttonAlpha: Float = 0.18f,
     val progressAlpha: Float = 0.9f,
     val pixelFont: Boolean = true,
-    val playerStyle: String = "ORIGINAL"
+    val playerStyle: String = "ORIGINAL",
+    val themeId: String = "MONOLITH"
 ) {
     val background: Color get() = Color(backgroundColor)
     val panel: Color get() = Color(panelColor).copy(alpha = panelAlpha)
     val accent: Color get() = Color(accentColor).copy(alpha = controlAlpha)
+
+    // Each theme owns its own atmospheric background. This stays in Compose:
+    // no image decoding, network requests, or impact on the playback pipeline.
+    val backgroundBrush: Brush
+        get() = when (themeId) {
+            "CYBERPUNK" -> Brush.verticalGradient(listOf(Color(0xFF080B18), Color(0xFF17102A), Color(0xFF05070D)))
+            "DEEP_SPACE" -> Brush.verticalGradient(listOf(Color(0xFF050816), Color(0xFF101A38), Color(0xFF070611)))
+            "AURORA" -> Brush.verticalGradient(listOf(Color(0xFF061714), Color(0xFF0B2829), Color(0xFF050C12)))
+            "AMBER_FILM" -> Brush.verticalGradient(listOf(Color(0xFF1A100B), Color(0xFF2A1B12), Color(0xFF090807)))
+            "PURE" -> Brush.verticalGradient(listOf(Color(0xFFF7F8FA), Color(0xFFE7EAF0), Color(0xFFDDE2E9)))
+            else -> Brush.verticalGradient(listOf(Color(0xFF08090B), Color(0xFF17191D), Color(0xFF050506)))
+        }
+}
+
+data class ThemePack(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val design: PlayerDesign
+)
+
+object ThemePackCatalog {
+    val all = listOf(
+        ThemePack(
+            "MONOLITH", "MONOLITH", "Чёрный металл · серебро",
+            PlayerDesign(
+                backgroundColor = 0xFF08090B, panelColor = 0xFF17191D,
+                accentColor = 0xFFE7E9ED, pixelFont = true, playerStyle = "ORIGINAL",
+                themeId = "MONOLITH"
+            )
+        ),
+        ThemePack(
+            "CYBERPUNK", "CYBERPUNK", "Ночной город · неон",
+            PlayerDesign(
+                backgroundColor = 0xFF080B18, panelColor = 0xFF171329,
+                accentColor = 0xFF55E6FF, pixelFont = true, playerStyle = "NEON",
+                buttonAlpha = 0.24f, themeId = "CYBERPUNK"
+            )
+        ),
+        ThemePack(
+            "DEEP_SPACE", "DEEP SPACE", "Космос · глубокий синий",
+            PlayerDesign(
+                backgroundColor = 0xFF050816, panelColor = 0xFF111A35,
+                accentColor = 0xFF9AABFF, pixelFont = false, playerStyle = "MINIMAL",
+                visualizerScale = 1.12f, themeId = "DEEP_SPACE"
+            )
+        ),
+        ThemePack(
+            "AURORA", "AURORA", "Северное сияние · бирюза",
+            PlayerDesign(
+                backgroundColor = 0xFF061714, panelColor = 0xFF102927,
+                accentColor = 0xFF72F0C0, pixelFont = false, playerStyle = "ORIGINAL",
+                visualizerScale = 1.15f, themeId = "AURORA"
+            )
+        ),
+        ThemePack(
+            "AMBER_FILM", "AMBER FILM", "Тёплая плёнка · янтарь",
+            PlayerDesign(
+                backgroundColor = 0xFF1A100B, panelColor = 0xFF2A1B12,
+                accentColor = 0xFFFFC078, pixelFont = false, playerStyle = "MINIMAL",
+                cornerRadius = 18f, themeId = "AMBER_FILM"
+            )
+        ),
+        ThemePack(
+            "PURE", "PURE", "Светлый минимализм",
+            PlayerDesign(
+                backgroundColor = 0xFFF7F8FA, panelColor = 0xFFFFFFFF,
+                accentColor = 0xFF172033, pixelFont = false, playerStyle = "PURE",
+                cornerRadius = 24f, buttonAlpha = 0.10f, themeId = "PURE"
+            )
+        )
+    )
+
+    fun find(id: String): ThemePack = all.firstOrNull { it.id == id } ?: all.first()
 }
 
 val LocalPlayerDesign = staticCompositionLocalOf { PlayerDesign() }
@@ -48,7 +124,8 @@ object PlayerDesignSettings {
             buttonAlpha = p.getFloat("button_alpha", 0.18f).coerceIn(0f, 1f),
             progressAlpha = p.getFloat("progress_alpha", 0.9f).coerceIn(0.1f, 1f),
             pixelFont = p.getBoolean("pixel_font", true),
-            playerStyle = p.getString("player_style", "ORIGINAL") ?: "ORIGINAL"
+            playerStyle = p.getString("player_style", "ORIGINAL") ?: "ORIGINAL",
+            themeId = p.getString("theme_id", "MONOLITH") ?: "MONOLITH"
         )
     }
 
@@ -69,6 +146,7 @@ object PlayerDesignSettings {
             .putFloat("progress_alpha", design.progressAlpha)
             .putBoolean("pixel_font", design.pixelFont)
             .putString("player_style", design.playerStyle)
+            .putString("theme_id", design.themeId)
             .apply()
     }
 
