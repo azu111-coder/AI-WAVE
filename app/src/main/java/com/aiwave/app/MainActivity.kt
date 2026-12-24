@@ -4,11 +4,15 @@ package com.aiwave.app
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.Manifest
 import android.content.ComponentName
+import android.content.ContentUris
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.provider.MediaStore
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -64,6 +68,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.aiwave.app.visualizer.ShowModeScreen
@@ -245,6 +250,12 @@ fun iWayApp(incomingUri: Uri?) {
     // Load the cloud library automatically when iWay opens.
     LaunchedEffect(Unit) {
         refreshRemoteTracks()
+        val permissionGranted = ContextCompat.checkSelfPermission(
+            context,
+            audioPermission
+        ) == PackageManager.PERMISSION_GRANTED
+        if (permissionGranted) scanDeviceAudio()
+        else audioPermissionLauncher.launch(audioPermission)
     }
 
     var selectedVisualMode by remember {
@@ -295,6 +306,67 @@ fun iWayApp(incomingUri: Uri?) {
         }
         context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE)
             .edit().putString("local_tracks", savedTracks.toString()).apply()
+    }
+
+    fun scanDeviceAudio() {
+        scope.launch {
+            val found = withContext(Dispatchers.IO) {
+                val result = mutableListOf<Track>()
+                val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                val projection = arrayOf(
+                    MediaStore.Audio.Media._ID,
+                    MediaStore.Audio.Media.TITLE,
+                    MediaStore.Audio.Media.ARTIST,
+                    MediaStore.Audio.Media.IS_MUSIC
+                )
+                context.contentResolver.query(
+                    collection,
+                    projection,
+                    "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                    null,
+                    "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+                )?.use { cursor ->
+                    val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                    val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(idColumn)
+                        val uri = ContentUris.withAppendedId(collection, id)
+                        val title = cursor.getString(titleColumn) ?: "Без названия"
+                        val artist = cursor.getString(artistColumn)
+                            ?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                            ?: "Локальная музыка"
+                        result.add(Track(title, artist, uri))
+                    }
+                }
+                result
+            }
+            val existing = tracks.map { it.uri.toString() }.toHashSet()
+            tracks.addAll(found.filter { existing.add(it.uri.toString()) })
+            val savedTracks = org.json.JSONArray()
+            tracks.forEach { track ->
+                savedTracks.put(
+                    org.json.JSONObject()
+                        .put("title", track.title)
+                        .put("artist", track.artist)
+                        .put("uri", track.uri.toString())
+                )
+            }
+            playerPrefs.edit().putString("local_tracks", savedTracks.toString()).apply()
+            Toast.makeText(context, "Найдено аудиофайлов: ${found.size}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val audioPermission = if (android.os.Build.VERSION.SDK_INT >= 33) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) scanDeviceAudio()
+        else Toast.makeText(context, "Без доступа к аудиофайлам iWay не сможет показать музыку телефона.", Toast.LENGTH_LONG).show()
     }
 
     val audioPicker = rememberLauncherForActivityResult(
@@ -354,6 +426,17 @@ fun iWayApp(incomingUri: Uri?) {
             player.setPlaybackParameters(PlaybackParameters(playbackSpeed))
         }
 
+        val playbackErrorListener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                Toast.makeText(
+                    context,
+                    "Ошибка воспроизведения: ${error.errorCodeName}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+        player.addListener(playbackErrorListener)
+        try {
         while (true) {
             isPlaying = player.isPlaying
             currentPosition = player.currentPosition.coerceAtLeast(0L)
@@ -366,6 +449,9 @@ fun iWayApp(incomingUri: Uri?) {
             }
 
             delay(500)
+        }
+        } finally {
+            player.removeListener(playbackErrorListener)
         }
     }
 
@@ -383,7 +469,23 @@ fun iWayApp(incomingUri: Uri?) {
 
         runCatching {
             selectedTrack = track
-            player.setMediaItem(MediaItem.fromUri(track.uri))
+            val mediaItem = if (track.artist == "iWay Cloud") {
+                val mimeType = when (track.uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()) {
+                    "mp3" -> "audio/mpeg"
+                    "m4a" -> "audio/mp4"
+                    "aac" -> "audio/aac"
+                    "ogg", "opus" -> "audio/ogg"
+                    "wav" -> "audio/wav"
+                    "flac" -> "audio/flac"
+                    else -> null
+                }
+                MediaItem.Builder().setUri(track.uri).apply {
+                    if (mimeType != null) setMimeType(mimeType)
+                }.build()
+            } else {
+                MediaItem.fromUri(track.uri)
+            }
+            player.setMediaItem(mediaItem)
             player.prepare()
             player.play()
             isPlaying = true
