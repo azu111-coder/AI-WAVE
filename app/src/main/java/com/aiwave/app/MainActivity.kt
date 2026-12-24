@@ -1175,7 +1175,7 @@ fun LibraryScreen(
                 }
             }
             itemsIndexed(remoteTracks) { index, track ->
-                TrackRow(track, index + 1, selectedTrack?.uri == track.uri) { onPlayTrack(track) }
+                TrackRow(track, index + 1, selectedTrack?.uri == track.uri, onClick = { onPlayTrack(track) })
             }
         }
         if (showDeleteConfirmation) {
