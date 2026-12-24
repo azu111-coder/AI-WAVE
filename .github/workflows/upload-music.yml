@@ -34,12 +34,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Validate pack (dry run)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      - name: Preview Internet Archive pack
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         run: python scripts/upload_music.py --dry-run
 
       - name: Upload to Supabase Storage
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python scripts/upload_music.py
