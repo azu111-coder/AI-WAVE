@@ -30,7 +30,7 @@ fun ThemeEditorScreen(
     val muted = ink.copy(alpha = 0.58f)
 
     Column(
-        Modifier.fillMaxSize().background(design.background).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 22.dp),
+        Modifier.fillMaxSize().background(design.backgroundBrush).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
