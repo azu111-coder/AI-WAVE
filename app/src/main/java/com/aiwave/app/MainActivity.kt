@@ -1125,7 +1125,7 @@ fun LibraryScreen(
                     Spacer(Modifier.height(6.dp))
                 }
                 itemsIndexed(favoriteTracks) { index, track ->
-                    TrackRow(track, index + 1, selectedTrack?.uri == track.uri) { onPlayTrack(track) }
+                    TrackRow(track, index + 1, selectedTrack?.uri == track.uri, onClick = { onPlayTrack(track) })
                 }
                 item { Spacer(Modifier.height(14.dp)); Text("МОЯ МУЗЫКА", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp) }
             }
