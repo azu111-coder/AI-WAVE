@@ -36,10 +36,10 @@ jobs:
 
       - name: Validate pack (dry run)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-        run: python scripts/upload_music.py --directory music-test-pack --dry-run
+        run: python scripts/upload_music.py --dry-run
 
       - name: Upload to Supabase Storage
         if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run) }}
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: python scripts/upload_music.py --directory music-test-pack
+        run: python scripts/upload_music.py
