@@ -1,1 +1,1 @@
-PREVIEW: verify Internet Archive licenses from canonical item metadata across multiple pages. No upload.
+PREVIEW: rerun after fixing canonical license metadata lookup.
