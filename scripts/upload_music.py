@@ -85,6 +85,14 @@ def discover():
             continue
         creator = clean(meta.get("creator")) or "Unknown author"
         title = clean(meta.get("title")) or identifier
+        # Reject obvious commercial recordings, covers, soundtracks and vinyl rips
+        # even if an archive record carries a permissive license field.
+        suspicious = ("ed sheeran", "xxxtentacion", "toby fox", "deltarune",
+                      "urusei yatsura", "vinyl rip", "soundtrack",
+                      "motion picture", "music box", "look at me", "cover")
+        identity = (creator + " " + title).lower()
+        if any(term in identity for term in suspicious):
+            continue
         files = item.get("files", [])
         audio_files = []
         for entry in files:
