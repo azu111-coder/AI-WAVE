@@ -35,7 +35,7 @@ data class PlayerDesign(
             "DEEP_SPACE" -> Brush.verticalGradient(listOf(Color(0xFF050816), Color(0xFF101A38), Color(0xFF070611)))
             "AURORA" -> Brush.verticalGradient(listOf(Color(0xFF061714), Color(0xFF0B2829), Color(0xFF050C12)))
             "AMBER_FILM" -> Brush.verticalGradient(listOf(Color(0xFF1A100B), Color(0xFF2A1B12), Color(0xFF090807)))
-            "PURE" -> Brush.verticalGradient(listOf(Color(0xFFF7F8FA), Color(0xFFE7EAF0), Color(0xFFDDE2E9)))
+            "PURE" -> Brush.verticalGradient(listOf(Color(0xFF101216), Color(0xFF1C222A), Color(0xFF080A0D)))
             else -> Brush.verticalGradient(listOf(Color(0xFF08090B), Color(0xFF17191D), Color(0xFF050506)))
         }
 }
@@ -92,8 +92,8 @@ object ThemePackCatalog {
         ThemePack(
             "PURE", "PURE", "Светлый минимализм",
             PlayerDesign(
-                backgroundColor = 0xFFF7F8FA, panelColor = 0xFFFFFFFF,
-                accentColor = 0xFF172033, pixelFont = false, playerStyle = "PURE",
+                backgroundColor = 0xFF101216, panelColor = 0xFF1C222A,
+                accentColor = 0xFFE7E9ED, pixelFont = false, playerStyle = "PURE",
                 cornerRadius = 24f, buttonAlpha = 0.10f, themeId = "PURE"
             )
         )
