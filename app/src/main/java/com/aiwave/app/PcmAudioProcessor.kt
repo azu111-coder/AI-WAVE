@@ -252,8 +252,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
 
     override fun onFlush() {
         sampleRing.fill(0f)
-        real.fill(0.0)
-        imaginary.fill(0.0)
+// FFT scratch arrays are owned by the worker; do not mutate them here.
         writeIndex = 0
         samplesSeen = 0
         samplesSinceFrame = 0
