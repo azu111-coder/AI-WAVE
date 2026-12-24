@@ -80,7 +80,7 @@ def discover():
         _, raw = request(IA_METADATA + urllib.parse.quote(identifier, safe=""))
         item = json.loads(raw)
         meta = item.get("metadata", {})
-        item_license = str(meta.get("licenseurl", license_url)).strip().lower()
+        item_license = str(meta.get("licenseurl", "")).strip().lower()
         if item_license not in ALLOWED_LICENSES:
             continue
         creator = clean(meta.get("creator")) or "Unknown author"
