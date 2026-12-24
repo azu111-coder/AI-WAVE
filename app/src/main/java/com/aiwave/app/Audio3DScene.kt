@@ -34,6 +34,7 @@ fun Audio3DScene(
     audioSessionId: Int,
     isPlaying: Boolean
 ) {
+    val accent = androidx.compose.ui.graphics.Color(LocalPlayerDesign.current.accentColor)
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -41,16 +42,18 @@ fun Audio3DScene(
                 IdentityGLView(context).apply {
                     setAudioSession(audioSessionId)
                     setPlayback(isPlaying)
+                    setAccentColor(accent.red, accent.green, accent.blue)
                 }
             },
             update = { view ->
                 view.setAudioSession(audioSessionId)
                 view.setPlayback(isPlaying)
+                view.setAccentColor(accent.red, accent.green, accent.blue)
             }
         )
         Text(
             text = "iWΛY",
-            color = androidx.compose.ui.graphics.Color(0xFFF4FFF9),
+            color = accent,
             fontSize = 34.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = 3.sp
@@ -73,6 +76,9 @@ private class IdentityGLView(context: Context) : GLSurfaceView(context) {
         queueEvent { scene.attachAudio(id) }
     }
     fun setPlayback(playing: Boolean) { scene.playing = playing }
+    fun setAccentColor(r: Float, g: Float, b: Float) {
+        queueEvent { scene.setAccentColor(r, g, b) }
+    }
     override fun onPause() { queueEvent { scene.releaseAudio() }; super.onPause() }
     override fun onResume() {
         super.onResume()
@@ -84,6 +90,9 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
     @Volatile var playing = false
     @Volatile private var bass = 0f
     @Volatile private var treble = 0f
+    @Volatile private var accentR = 0.92f
+    @Volatile private var accentG = 0.96f
+    @Volatile private var accentB = 0.98f
     private var audioSubscription: Long? = null
     private var visualizerSessionId = 0
     private var program = 0
@@ -96,6 +105,12 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
     private lateinit var rays: Mesh
     private lateinit var particles: FloatBuffer
     private var particleCount = 160
+
+    fun setAccentColor(r: Float, g: Float, b: Float) {
+        accentR = r.coerceIn(0f, 1f)
+        accentG = g.coerceIn(0f, 1f)
+        accentB = b.coerceIn(0f, 1f)
+    }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.008f, 0.014f, 0.018f, 1f)
@@ -133,10 +148,10 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
         val fallbackBeat = if (playing) ((sin(angle * 7.5f) + sin(angle * 12.2f) * 0.32f + 1.32f) / 2.64f).coerceIn(0f, 1f) else 0f
         val energy = maxOf((bass * 0.65f + treble * 0.35f).coerceIn(0f, 1f), fallbackBeat * 0.72f)
         // Radial light rays burst outward from the central iWΛY core.
-        drawMesh(rays, 0f, 0f, -0.48f, 1f + energy * 0.20f, -angle * 0.35f, 0.10f, 0.98f, 0.52f, 0.72f + energy * 1.55f)
-        drawMesh(halo, 0f, 0f, -0.75f, 1.48f + energy * 0.28f, angle * 0.28f, 0.04f, 0.92f, 0.48f, 0.95f + energy * 0.75f)
-        drawMesh(halo, 0f, 0f, -0.82f, 1.18f + energy * 0.22f, -angle * 0.42f, 0.08f, 0.48f, 0.30f, 0.72f + energy * 0.65f)
-        drawMesh(core, 0f, 0f, 0.05f, 1.02f + energy * 0.15f, angle * 18f, 0.035f, 0.25f, 0.17f, 1.25f + energy * 1.25f)
+        drawMesh(rays, 0f, 0f, -0.48f, 1f + energy * 0.20f, -angle * 0.35f, accentR, accentG, accentB, 0.72f + energy * 1.55f)
+        drawMesh(halo, 0f, 0f, -0.75f, 1.48f + energy * 0.28f, angle * 0.28f, accentR * 0.55f, accentG * 0.72f, accentB, 0.95f + energy * 0.75f)
+        drawMesh(halo, 0f, 0f, -0.82f, 1.18f + energy * 0.22f, -angle * 0.42f, accentR * 0.42f, accentG * 0.52f, accentB * 0.78f, 0.72f + energy * 0.65f)
+        drawMesh(core, 0f, 0f, 0.05f, 1.02f + energy * 0.15f, angle * 18f, accentR * 0.18f, accentG * 0.24f, accentB * 0.30f, 1.25f + energy * 1.25f)
         drawParticles(energy)
     }
 
@@ -164,7 +179,7 @@ private class IdentityRenderer : GLSurfaceView.Renderer {
         Matrix.multiplyMM(mv, 0, view, 0, model, 0)
         Matrix.multiplyMM(mvp, 0, projection, 0, mv, 0)
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uMVP"), 1, false, mvp, 0)
-        GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uColor"), 0.10f, 0.95f, 0.48f, 0.72f)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uColor"), accentR, accentG, accentB, 0.72f)
         GLES20.glUniform3f(GLES20.glGetUniformLocation(program, "uLight"), 0f, 0f, 1f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uGlow"), 0.8f + energy)
         val pos = GLES20.glGetAttribLocation(program, "aPosition")
