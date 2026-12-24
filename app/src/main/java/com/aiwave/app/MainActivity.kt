@@ -156,6 +156,11 @@ fun iWayApp(incomingUri: Uri?) {
     var selectedPreset by remember { mutableStateOf(context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE).getString("eq_preset", "NORMAL") ?: "NORMAL") }
     val scope = rememberCoroutineScope()
     val playerPrefs = remember { context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE) }
+    var visualStyle by remember { mutableStateOf(VisualizerStyle.fromId(playerPrefs.getString("visualizer_style", "RADIAL"))) }
+    fun updateVisualStyle(style: VisualizerStyle) {
+        visualStyle = style
+        playerPrefs.edit().putString("visualizer_style", style.id).apply()
+    }
     var shuffleEnabled by remember { mutableStateOf(playerPrefs.getBoolean("shuffle", false)) }
     var repeatMode by remember { mutableIntStateOf(playerPrefs.getInt("repeat_mode", Player.REPEAT_MODE_OFF)) }
     var playbackSpeed by remember { mutableFloatStateOf(playerPrefs.getFloat("playback_speed", 1f)) }
@@ -568,7 +573,8 @@ fun iWayApp(incomingUri: Uri?) {
                         onOpenTools = { showPlayerTools = true },
                         selectedTab = selectedTab,
                         onNavigate = { tab -> selectedTab = tab; showFullPlayer = false },
-                        audioSessionId = audioSessionId
+                        audioSessionId = audioSessionId,
+                        visualStyle = visualStyle
                     )
                 }
 
@@ -578,6 +584,8 @@ fun iWayApp(incomingUri: Uri?) {
                         playerDesign = playerDesign,
                         onPlayerDesignChange = { updatePlayerDesign(it) },
                         onResetPlayerDesign = { updatePlayerDesign(PlayerDesignSettings.defaults(context)) },
+                        visualStyle = visualStyle,
+                        onVisualStyleChange = { updateVisualStyle(it) },
                         sessionId = audioSessionId,
                         selectedPreset = selectedPreset,
                         equalizerBands = equalizerBands,
@@ -634,6 +642,8 @@ fun MainNavigation(
     playerDesign: PlayerDesign,
     onPlayerDesignChange: (PlayerDesign) -> Unit,
     onResetPlayerDesign: () -> Unit,
+    visualStyle: VisualizerStyle,
+    onVisualStyleChange: (VisualizerStyle) -> Unit,
     sessionId: Int,
     selectedPreset: String,
     equalizerBands: List<EqualizerBand>,
@@ -667,7 +677,7 @@ fun MainNavigation(
             tabStateHolder.SaveableStateProvider(selectedTab.name) {
             when (selectedTab) {
                 AppTab.HOME -> HomeScreen(
-                    tracks, selectedTrack, isPlaying, sessionId,
+                    tracks, selectedTrack, isPlaying, sessionId, visualStyle,
                     onAddTrack, onPlayTrack, onPlayPause, onOpenPlayer
                 )
 
@@ -692,7 +702,9 @@ fun MainNavigation(
 
                 AppTab.THEMES -> ThemeStoreScreen(
                     design = playerDesign,
-                    onApplyTheme = onPlayerDesignChange
+                    onApplyTheme = onPlayerDesignChange,
+                    visualStyle = visualStyle,
+                    onVisualStyleChange = onVisualStyleChange
                 )
 
                 AppTab.SETTINGS -> ThemeEditorScreen(playerDesign, onPlayerDesignChange, onResetPlayerDesign)
@@ -785,6 +797,7 @@ fun HomeScreen(
     selectedTrack: Track?,
     isPlaying: Boolean,
     sessionId: Int,
+    visualStyle: VisualizerStyle,
     onAddTrack: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     onPlayPause: () -> Unit,
@@ -846,7 +859,8 @@ fun HomeScreen(
             AudioReactiveRays(
                 modifier = Modifier.fillMaxSize(),
                 sessionId = sessionId,
-                isPlaying = isPlaying
+                isPlaying = isPlaying,
+                style = visualStyle
             )
             Column(
                 modifier = Modifier.align(Alignment.Center),
@@ -1385,7 +1399,8 @@ fun FullPlayerScreen(
     onOpenTools: () -> Unit,
     selectedTab: AppTab,
     onNavigate: (AppTab) -> Unit,
-    audioSessionId: Int
+    audioSessionId: Int,
+    visualStyle: VisualizerStyle
 ) {
     val design = LocalPlayerDesign.current
     val context = LocalContext.current
@@ -1448,7 +1463,8 @@ fun FullPlayerScreen(
             AudioReactiveRays(
                 modifier = Modifier.fillMaxSize(),
                 sessionId = audioSessionId,
-                isPlaying = isPlaying
+                isPlaying = isPlaying,
+                style = visualStyle
             )
             // Circular track progress: a separate Compose layer, independent
             // from the audio visualizer lifecycle.
