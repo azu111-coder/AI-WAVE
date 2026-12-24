@@ -218,7 +218,7 @@ fun iWayApp(incomingUri: Uri?) {
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val deletedUris = pendingDeleteTracks.map { it.uri }.toSet()
             tracks.removeAll { it.uri in deletedUris }
-            if (selectedTrack?.uri in deletedUris) {
+            if (selectedTrack?.uri?.let { it in deletedUris } == true) {
                 controller?.stop()
                 selectedTrack = null
                 isPlaying = false
@@ -254,25 +254,29 @@ fun iWayApp(incomingUri: Uri?) {
 
     fun deleteLocalTracks(selected: List<Track>) {
         if (selected.isEmpty()) return
-        val mediaUris = selected.map { it.uri }.filter { it.authority == "media" }
-        val documentUris = selected.map { it.uri }.filter { it.authority != "media" }
+        val mediaTracks = selected.filter { it.uri.authority == "media" }
+        val mediaUris = mediaTracks.map { it.uri }
+        val documentUris = selected.filter { it.uri.authority != "media" }
         try {
+            val deleted = mutableSetOf<Uri>()
+            documentUris.forEach { track ->
+                val ok = runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, track.uri) }.getOrDefault(false)
+                if (ok) deleted.add(track.uri)
+            }
             if (android.os.Build.VERSION.SDK_INT >= 30 && mediaUris.isNotEmpty()) {
-                pendingDeleteTracks = selected
+                pendingDeleteTracks = mediaTracks
+                if (deleted.isNotEmpty()) {
+                    tracks.removeAll { it.uri in deleted }
+                }
                 val request = MediaStore.createDeleteRequest(context.contentResolver, mediaUris)
                 deletePermissionLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
                 return
             }
-            val deleted = mutableSetOf<Uri>()
             mediaUris.forEach { uri ->
                 if (context.contentResolver.delete(uri, null, null) > 0) deleted.add(uri)
             }
-            documentUris.forEach { uri ->
-                val ok = runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
-                if (ok) deleted.add(uri)
-            }
             tracks.removeAll { it.uri in deleted }
-            if (selectedTrack?.uri in deleted) {
+            if (selectedTrack?.uri?.let { it in deleted } == true) {
                 controller?.stop()
                 selectedTrack = null
                 isPlaying = false
