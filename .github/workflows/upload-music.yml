@@ -1,0 +1,40 @@
+name: Upload licensed music to Supabase
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview only (no upload). Uncheck to upload."
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-music-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate pack (dry run)
+        if: ${{ inputs.dry_run }}
+        run: python scripts/upload_music.py --directory music-test-pack --dry-run
+
+      - name: Upload to Supabase Storage
+        if: ${{ !inputs.dry_run }}
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python scripts/upload_music.py --directory music-test-pack
