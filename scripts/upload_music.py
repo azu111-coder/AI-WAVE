@@ -113,7 +113,7 @@ def main():
         headers["Content-Type"] = content_type
         headers["x-upsert"] = "false"
         status, _ = request(url, data=path.read_bytes(), headers=headers, method="POST")
-        if status == 409:
+        if status in (400, 409):
             print(f"Already exists, skipped: {path.name}")
             skipped += 1
         else:
