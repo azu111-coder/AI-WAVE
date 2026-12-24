@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -137,56 +136,7 @@ fun VinylVisualizer(
                 Box(Modifier.size(3.dp).clip(CircleShape).background(Color(0xFFE7E7E7)))
             }
 
-            // Stationary tonearm: it rests on the spinning record but does not rotate with it.
-            Canvas(Modifier.fillMaxSize()) {
-                val unit = size.minDimension
-                val radius = unit * 0.39f
-                val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
-                val pivot = androidx.compose.ui.geometry.Offset(
-                    center.x + radius * 0.91f,
-                    center.y - radius * 0.66f
-                )
-                val stylus = androidx.compose.ui.geometry.Offset(
-                    center.x + radius * 0.37f,
-                    center.y - radius * 0.24f
-                )
-                val cap = StrokeCap.Round
 
-                // Subtle shadow gives the arm a raised, physical look.
-                drawLine(Color.Black.copy(alpha = 0.85f), pivot, stylus, radius * 0.075f, cap)
-                drawLine(Color(0xFF555B63), pivot, stylus, radius * 0.052f, cap)
-                drawLine(Color(0xFFE1E5EA), pivot, stylus, radius * 0.020f, cap)
-                drawLine(
-                    Color(0xFFFFF3D8), stylus,
-                    androidx.compose.ui.geometry.Offset(stylus.x - radius * 0.025f, stylus.y + radius * 0.075f),
-                    radius * 0.012f, cap
-                )
-
-                // Headshell and tiny stylus.
-                drawLine(
-                    Color(0xFFB8BEC6), stylus,
-                    androidx.compose.ui.geometry.Offset(stylus.x - radius * 0.055f, stylus.y + radius * 0.075f),
-                    radius * 0.070f, cap
-                )
-                drawLine(
-                    Color(0xFF272B31),
-                    androidx.compose.ui.geometry.Offset(stylus.x - radius * 0.035f, stylus.y + radius * 0.055f),
-                    androidx.compose.ui.geometry.Offset(stylus.x - radius * 0.012f, stylus.y + radius * 0.12f),
-                    radius * 0.012f, cap
-                )
-
-                // Pivot housing and counterweight.
-                drawCircle(Color(0xFF08090B), radius * 0.105f, pivot)
-                drawCircle(Color(0xFF9EA5AE), radius * 0.078f, pivot, style = Stroke(radius * 0.018f))
-                drawCircle(Color(0xFF343A42), radius * 0.047f, pivot)
-                drawCircle(Color(0xFFE2E5E9), radius * 0.018f, pivot)
-                val counterweight = androidx.compose.ui.geometry.Offset(
-                    pivot.x + radius * 0.105f, pivot.y - radius * 0.055f
-                )
-                drawLine(Color(0xFF747B84), pivot, counterweight, radius * 0.105f, cap)
-                drawCircle(Color(0xFFBFC5CC), radius * 0.075f, counterweight)
-                drawCircle(Color(0xFF555C65), radius * 0.055f, counterweight)
-            }
         }
     }
 }
