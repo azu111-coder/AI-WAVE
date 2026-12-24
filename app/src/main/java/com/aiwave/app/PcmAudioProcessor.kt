@@ -33,6 +33,35 @@ class PcmAudioProcessor : BaseAudioProcessor() {
     private var samplesSeen = 0
     private var samplesSinceFrame = 0
 
+    // FFT is deliberately kept off Media3's audio thread. The audio thread only
+    // copies the newest 1024-sample window into this single-slot mailbox.
+    private val analysisLock = Object()
+    private val pendingSamples = FloatArray(FFT_SIZE)
+    private val workerSamples = FloatArray(FFT_SIZE)
+    @Volatile private var workerStopped = false
+    private var analysisPending = false
+    private val analysisWorker = Thread({
+        while (!workerStopped) {
+            try {
+                synchronized(analysisLock) {
+                    while (!analysisPending && !workerStopped) analysisLock.wait()
+                    if (workerStopped) return@Thread
+                    pendingSamples.copyInto(workerSamples)
+                    analysisPending = false
+                }
+                publishAnalysis(workerSamples)
+            } catch (_: InterruptedException) {
+                if (workerStopped) return@Thread
+            } catch (_: Exception) {
+                // Visual analysis must never affect playback.
+            }
+        }
+    }, "iWay-FFT-Analysis").apply {
+        isDaemon = true
+        priority = Thread.NORM_PRIORITY - 1
+        start()
+    }
+
     private val real = DoubleArray(FFT_SIZE)
     private val imaginary = DoubleArray(FFT_SIZE)
     private val window = DoubleArray(FFT_SIZE)
@@ -90,11 +119,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
 
             if (samplesSeen >= FFT_SIZE && samplesSinceFrame >= HOP_SIZE) {
                 samplesSinceFrame = 0
-                try {
-                    publishAnalysis()
-                } catch (_: Exception) {
-                    // Visual analysis must never affect audio delivery.
-                }
+                enqueueLatestAnalysisFrame()
             }
         }
 
@@ -129,11 +154,22 @@ class PcmAudioProcessor : BaseAudioProcessor() {
     private fun toPcm16(value: Float): Short =
         (value.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
 
-    private fun publishAnalysis() {
-        // Reorder the ring so FFT input is chronological, then apply a Hann window.
+    private fun enqueueLatestAnalysisFrame() {
+        // Never wait for FFT. If analysis is behind, replace the pending frame
+        // instead of building a queue of stale frames and visible latency.
+        synchronized(analysisLock) {
+            for (i in 0 until FFT_SIZE) {
+                pendingSamples[i] = sampleRing[(writeIndex + i) % FFT_SIZE]
+            }
+            analysisPending = true
+            analysisLock.notify()
+        }
+    }
+
+    private fun publishAnalysis(samples: FloatArray) {
+        // This method runs only on iWay-FFT-Analysis, never on Media3's audio thread.
         for (i in 0 until FFT_SIZE) {
-            val sample = sampleRing[(writeIndex + i) % FFT_SIZE]
-            real[i] = sample.toDouble() * window[i]
+            real[i] = samples[i].toDouble() * window[i]
             imaginary[i] = 0.0
         }
         fft(real, imaginary)
@@ -162,9 +198,9 @@ class PcmAudioProcessor : BaseAudioProcessor() {
 
         // A 256-sample waveform window is enough for the circular waveform scene.
         val wave = ByteArray(WAVEFORM_SIZE)
-        val waveStart = (writeIndex - WAVEFORM_SIZE + FFT_SIZE) % FFT_SIZE
+        val waveStart = FFT_SIZE - WAVEFORM_SIZE
         for (i in 0 until WAVEFORM_SIZE) {
-            wave[i] = (sampleRing[(waveStart + i) % FFT_SIZE] * 127f)
+            wave[i] = (samples[waveStart + i] * 127f)
                 .toInt().coerceIn(-127, 127).toByte()
         }
 
@@ -221,6 +257,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
         writeIndex = 0
         samplesSeen = 0
         samplesSinceFrame = 0
+        synchronized(analysisLock) { analysisPending = false }
     }
 
     override fun onReset() = onFlush()
