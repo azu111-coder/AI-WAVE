@@ -91,7 +91,7 @@ data class Track(
 )
 
 enum class AppTab {
-    HOME, SEARCH, LIBRARY, PRESETS, VISUAL, SETTINGS
+    HOME, SEARCH, LIBRARY, PRESETS, VISUAL, THEMES, SETTINGS
 }
 
 class MainActivity : ComponentActivity() {
@@ -627,6 +627,11 @@ fun MainNavigation(
     sessionId = sessionId
 )
 
+                AppTab.THEMES -> ThemeStoreScreen(
+                    design = playerDesign,
+                    onApplyTheme = onPlayerDesignChange
+                )
+
                 AppTab.SETTINGS -> ThemeEditorScreen(playerDesign, onPlayerDesignChange, onResetPlayerDesign)
             }
             }
@@ -651,6 +656,7 @@ fun MainNavigation(
                 AppTab.LIBRARY to "МЕДИАТЕКА",
                 AppTab.PRESETS to "AUDIO LAB",
                 AppTab.VISUAL to "ВИЗУАЛ",
+                AppTab.THEMES to "THEME STORE",
                 AppTab.SETTINGS to "STUDIO"
             )
 
@@ -665,6 +671,7 @@ fun MainNavigation(
                             AppTab.LIBRARY -> Icons.Filled.LibraryMusic
                             AppTab.PRESETS -> Icons.Filled.Tune
                             AppTab.VISUAL -> Icons.Filled.GraphicEq
+                            AppTab.THEMES -> Icons.Filled.Tune
                             AppTab.SETTINGS -> Icons.Filled.Settings
                         }
                         Icon(imageVector = image, contentDescription = label)
