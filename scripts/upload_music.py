@@ -28,7 +28,7 @@ QUERIES = [
 ]
 UA = "iWayMusicTestPack/1.0 (licensed music test upload; contact via Wikimedia Commons)"
 
-def http(url, data=None, headers=None, method=None, retries=3):
+def http(url, data=None, headers=None, method=None, retries=8):
     req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
     for n in range(retries):
         try:
@@ -38,9 +38,17 @@ def http(url, data=None, headers=None, method=None, retries=3):
             body = e.read()
             if e.code not in (429, 500, 502, 503, 504) or n == retries - 1:
                 raise RuntimeError(f"HTTP {e.code}: {body[:300].decode('utf-8','replace')}")
+            retry_after = e.headers.get("Retry-After")
+            delay = min(90, int(retry_after)) if retry_after and retry_after.isdigit() else min(90, 5 * (2 ** n))
+            print(f"Temporary HTTP {e.code}; retrying in {delay}s ({n+1}/{retries-1})...", flush=True)
+            time.sleep(delay)
+            continue
         except (urllib.error.URLError, TimeoutError) as e:
             if n == retries - 1: raise RuntimeError(f"Network error: {e}")
-        time.sleep(2 ** n)
+            delay = min(90, 5 * (2 ** n))
+            print(f"Temporary network error; retrying in {delay}s...", flush=True)
+            time.sleep(delay)
+            continue
     raise RuntimeError("Request retries exhausted")
 
 def api(params):
@@ -125,6 +133,7 @@ def main():
         filename = t["filename"]
         path = root / filename
         if path.exists(): filename = f"{i:02d}_{filename}"; path = root / filename
+        time.sleep(3)
         _, raw = http(t["download_url"], headers={"User-Agent":UA})
         if len(raw) != t["size"] or len(raw) > MAX_FILE:
             raise RuntimeError(f"Downloaded size mismatch/limit for {t['title']}")
