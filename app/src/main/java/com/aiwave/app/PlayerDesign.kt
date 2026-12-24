@@ -36,7 +36,7 @@ data class PlayerDesign(
             "AURORA" -> Brush.verticalGradient(listOf(Color(0xFF061714), Color(0xFF0B2829), Color(0xFF050C12)))
             "AMBER_FILM" -> Brush.verticalGradient(listOf(Color(0xFF1A100B), Color(0xFF2A1B12), Color(0xFF090807)))
             "PURE" -> Brush.verticalGradient(listOf(Color(0xFF101216), Color(0xFF1C222A), Color(0xFF080A0D)))
-            else -> Brush.verticalGradient(listOf(Color(0xFF08090B), Color(0xFF17191D), Color(0xFF050506)))
+            else -> Brush.verticalGradient(listOf(Color(backgroundColor), Color(panelColor), Color(backgroundColor)))
         }
 }
 
