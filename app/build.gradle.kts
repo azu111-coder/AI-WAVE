@@ -47,9 +47,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.media3:media3-exoplayer:1.11.2")
-    implementation("androidx.media3:media3-session:1.11.2")
-    implementation("androidx.media3:media3-ui:1.11.2")
+    implementation("androidx.media3:media3-exoplayer:1.12.0-rc02")
+    implementation("androidx.media3:media3-session:1.12.0-rc02")
+    implementation("androidx.media3:media3-ui:1.12.0-rc02")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
@@ -65,14 +65,14 @@ val downloadPixelifyFont by tasks.registering {
     doLast {
         if (!pixelifyFontFile.exists()) {
             pixelifyFontFile.parentFile.mkdirs()
-            URL("https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf")
+            URL("https://cdn.jsdelivr.net/gh/google/fonts@ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf")
                 .openStream().use { input ->
                     pixelifyFontFile.outputStream().use { output -> input.copyTo(output) }
                 }
         }
         if (!pixelifyLicenseFile.exists()) {
             pixelifyLicenseFile.parentFile.mkdirs()
-            URL("https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/pixelifysans/OFL.txt")
+            URL("https://cdn.jsdelivr.net/gh/google/fonts@ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/pixelifysans/OFL.txt")
                 .openStream().use { input ->
                     pixelifyLicenseFile.outputStream().use { output -> input.copyTo(output) }
                 }
