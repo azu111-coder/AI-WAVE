@@ -783,7 +783,7 @@ fun MainNavigation(
                 AppTab.LIBRARY -> LibraryScreen(
                     tracks, favoriteTracks, uploadingTrackUri, onUploadTrack,
                     remoteTracks, remoteLoading, remoteError, downloadingCloudUri,
-                    onRefreshRemote, onDownloadCloudTrack = ::downloadCloudTrack,
+                    onRefreshRemote, ::downloadCloudTrack,
                     onDeleteTracks, selectedTrack, onPlayTrack, onAddTrack
                 )
 
