@@ -178,7 +178,7 @@ fun VinylRecord(
     var rotation by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(isPlaying) {
         while (isPlaying) {
-            rotation = (rotation + 1.8f) % 360f
+            rotation = (rotation + 0.45f) % 360f
             delay(16)
         }
     }
@@ -223,7 +223,7 @@ fun VinylRecord(
                     size = androidx.compose.ui.geometry.Size(r * 2f, r * 2f),
                     style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
                 )
-                drawCircle(Color.Black.copy(alpha = 0.55f), radius = size.minDimension * 0.055f)
+                drawCircle(Color.Black.copy(alpha = 0.55f), radius = size.minDimension * 0.045f)
                 drawCircle(Color.White.copy(alpha = 0.48f), radius = size.minDimension * 0.055f, style = Stroke(width = 1.dp.toPx()))
             }
         }
