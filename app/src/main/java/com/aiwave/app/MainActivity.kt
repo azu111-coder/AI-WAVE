@@ -93,7 +93,7 @@ data class Track(
 )
 
 enum class AppTab {
-    HOME, SEARCH, LIBRARY, PRESETS, THEMES, SETTINGS
+    HOME, SEARCH, LIBRARY, VINYL, PRESETS, THEMES, SETTINGS
 }
 
 class MainActivity : ComponentActivity() {
@@ -162,6 +162,10 @@ fun iWayApp(incomingUri: Uri?) {
     var selectedPreset by remember { mutableStateOf(context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE).getString("eq_preset", "NORMAL") ?: "NORMAL") }
     val scope = rememberCoroutineScope()
     val playerPrefs = remember { context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE) }
+    var vinylArtworkUri by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectedTrack?.uri) {
+        vinylArtworkUri = selectedTrack?.uri?.let { playerPrefs.getString("vinyl_artwork_${it}", null) }
+    }
     var visualStyle by remember { mutableStateOf(VisualizerStyle.fromId(playerPrefs.getString("visualizer_style", "RADIAL"))) }
     fun updateVisualStyle(style: VisualizerStyle) {
         visualStyle = style
@@ -668,7 +672,8 @@ fun iWayApp(incomingUri: Uri?) {
                         selectedTab = selectedTab,
                         onNavigate = { tab -> selectedTab = tab; showFullPlayer = false },
                         audioSessionId = audioSessionId,
-                        visualStyle = visualStyle
+                        visualStyle = visualStyle,
+                        customArtworkUri = vinylArtworkUri
                     )
                 }
 
@@ -710,6 +715,11 @@ fun iWayApp(incomingUri: Uri?) {
                             if (selectedTrack != null) {
                                 showFullPlayer = true
                             }
+                        },
+                        vinylArtworkUri = vinylArtworkUri,
+                        onArtworkSelected = { uri ->
+                            selectedTrack?.let { playerPrefs.edit().putString("vinyl_artwork_${it.uri}", uri).apply() }
+                            vinylArtworkUri = uri
                         }
                     )
                 }
@@ -765,7 +775,9 @@ fun MainNavigation(
     onAddTrack: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     onPlayPause: () -> Unit,
-    onOpenPlayer: () -> Unit
+    onOpenPlayer: () -> Unit,
+    vinylArtworkUri: String?,
+    onArtworkSelected: (String?) -> Unit
 ) {
     val tabStateHolder = rememberSaveableStateHolder()
     Column(
@@ -785,7 +797,14 @@ fun MainNavigation(
                     tracks, favoriteTracks, uploadingTrackUri, onUploadTrack,
                     remoteTracks, remoteLoading, remoteError, downloadingCloudUri,
                     onRefreshRemote, onDownloadCloudTrack,
-                    onDeleteTracks, selectedTrack, onPlayTrack, onAddTrack
+                    onDeleteTracks, selectedTrack, onPlayTrack, onAddTrack,
+                    onOpenVinyl = { onTabSelected(AppTab.VINYL) }
+                )
+
+                AppTab.VINYL -> VinylStudioScreen(
+                    track = selectedTrack,
+                    selectedArtworkUri = vinylArtworkUri,
+                    onArtworkSelected = onArtworkSelected
                 )
 
                 AppTab.PRESETS -> PresetsScreen(
@@ -1129,7 +1148,8 @@ fun LibraryScreen(
     onDeleteTracks: (List<Track>) -> Unit,
     selectedTrack: Track?,
     onPlayTrack: (Track) -> Unit,
-    onAddTrack: () -> Unit
+    onAddTrack: () -> Unit,
+    onOpenVinyl: () -> Unit
 ) {
     var selectionMode by remember { mutableStateOf(false) }
     val selectedUris = remember { mutableStateListOf<String>() }
@@ -1172,6 +1192,21 @@ fun LibraryScreen(
                 Text("×", color = MidGray, fontSize = 20.sp,
                     modifier = Modifier.clickable { query = "" }.padding(start = 8.dp))
             }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(design.panel).clickable(onClick = onOpenVinyl)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("◉", color = design.accent, fontSize = 25.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("VINYL STUDIO", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("СВОИ ОБЛОЖКИ И ВИНИЛОВЫЕ ПЛАСТИНКИ", color = MidGray, fontSize = 8.sp, letterSpacing = 0.6.sp)
+            }
+            Text("›", color = design.accent, fontSize = 24.sp)
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1606,7 +1641,8 @@ fun FullPlayerScreen(
     selectedTab: AppTab,
     onNavigate: (AppTab) -> Unit,
     audioSessionId: Int,
-    visualStyle: VisualizerStyle
+    visualStyle: VisualizerStyle,
+    customArtworkUri: String?
 ) {
     val design = LocalPlayerDesign.current
     val context = LocalContext.current
@@ -1666,11 +1702,11 @@ fun FullPlayerScreen(
                 .clip(RoundedCornerShape((design.cornerRadius + 8f).dp))
                 .background(Color(0xFF050607))
         ) {
-            AudioReactiveRays(
-                modifier = Modifier.fillMaxSize(),
-                sessionId = audioSessionId,
+            VinylRecord(
+                artworkUri = customArtworkUri,
                 isPlaying = isPlaying,
-                style = visualStyle
+                embeddedArtwork = embeddedArtwork,
+                modifier = Modifier.fillMaxSize(0.84f).aspectRatio(1f).align(Alignment.Center)
             )
             // Circular track progress: a separate Compose layer, independent
             // from the audio visualizer lifecycle.
