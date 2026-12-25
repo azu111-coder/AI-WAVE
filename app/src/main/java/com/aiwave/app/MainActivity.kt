@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
@@ -42,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -1957,32 +1959,13 @@ fun FullPlayerScreen(
         Spacer(Modifier.height(5.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth().height(76.dp),
+            modifier = Modifier.fillMaxWidth().height(84.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onPrevious, contentPadding = PaddingValues(8.dp)) {
-                Text("◀|", color = iconTint, fontSize = (27 * design.controlScale).sp)
-            }
-            Button(
-                onClick = onPlayPause,
-                modifier = Modifier.size((68 * design.controlScale).dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = design.accent.copy(alpha = design.buttonAlpha),
-                    contentColor = iconTint
-                ),
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Text(
-                    if (isPlaying) "Ⅱ" else "▶",
-                    color = iconTint,
-                    fontSize = (29 * design.controlScale).sp
-                )
-            }
-            TextButton(onClick = onNext, contentPadding = PaddingValues(8.dp)) {
-                Text("|▶", color = iconTint, fontSize = (27 * design.controlScale).sp)
-            }
+            PlayerTransportControl(design.controlStyle, "PREVIOUS", isPlaying, design, iconTint, onPrevious)
+            PlayerTransportControl(design.controlStyle, "PLAY", isPlaying, design, iconTint, onPlayPause)
+            PlayerTransportControl(design.controlStyle, "NEXT", isPlaying, design, iconTint, onNext)
         }
 
         Spacer(Modifier.height(5.dp))
@@ -2019,6 +2002,60 @@ fun FullPlayerScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun PlayerTransportControl(
+    style: String,
+    action: String,
+    isPlaying: Boolean,
+    design: PlayerDesign,
+    iconTint: Color,
+    onClick: () -> Unit
+) {
+    val central = action == "PLAY"
+    val futuristic = style == "FUTURISTIC"
+    val signature = style == "IWAY_SIGNATURE"
+    val shape = if (futuristic) CutCornerShape(13.dp) else CircleShape
+    val size = (if (central) 72f else 52f) * design.controlScale
+    val outline = design.accent.copy(alpha = if (futuristic) 0.95f else 0.72f)
+    val symbol = when (action) {
+        "PREVIOUS" -> if (futuristic) "◀◀" else "◂"
+        "NEXT" -> if (futuristic) "▶▶" else "▸"
+        else -> if (isPlaying) "Ⅱ" else "▶"
+    }
+    Box(
+        modifier = Modifier.size(size.dp)
+            .clip(shape)
+            .background(
+                when {
+                    futuristic -> Color(0xFF080D14).copy(alpha = 0.96f)
+                    signature -> Brush.linearGradient(listOf(Color(0xFF44484E), Color(0xFF111317), Color(0xFF30343A)))
+                    else -> Brush.linearGradient(listOf(Color(0x332FFFFFF), Color(0x111FFFFFF)))
+                }
+            )
+            .border(if (central) 2.dp else 1.dp, outline, shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (signature && central) {
+            Box(
+                Modifier.fillMaxSize(0.82f).border(2.dp, outline.copy(alpha = 0.55f), CircleShape)
+                    .padding(5.dp).border(1.dp, outline.copy(alpha = 0.8f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(symbol, color = iconTint, fontSize = (27 * design.controlScale).sp)
+            }
+        } else {
+            Text(
+                symbol,
+                color = iconTint,
+                fontSize = (if (central) 28 else 22) .times(design.controlScale).sp,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }
