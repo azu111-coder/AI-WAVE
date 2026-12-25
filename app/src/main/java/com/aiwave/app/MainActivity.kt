@@ -1697,6 +1697,27 @@ fun FullPlayerScreen(
             TextButton(onClick = onOpenTools, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("•••", color = iconTint, fontSize = 22.sp) }
         }
 
+        var showRaySpectrum by remember(track.uri) { mutableStateOf(false) }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("ВИНИЛ" to false, "ЛУЧЕВОЙ СПЕКТР" to true).forEach { (label, rays) ->
+                Text(
+                    text = label,
+                    color = if (showRaySpectrum == rays) design.accent else design.accent.copy(alpha = 0.48f),
+                    fontSize = 9.sp,
+                    fontWeight = if (showRaySpectrum == rays) FontWeight.Bold else FontWeight.Normal,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (showRaySpectrum == rays) design.accent.copy(alpha = 0.12f) else Color.Transparent)
+                        .clickable { showRaySpectrum = rays }
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1704,12 +1725,30 @@ fun FullPlayerScreen(
                 .clip(RoundedCornerShape((design.cornerRadius + 8f).dp))
                 .background(Color(0xFF050607))
         ) {
-            VinylRecord(
-                artworkUri = customArtworkUri,
-                isPlaying = isPlaying,
-                embeddedArtwork = embeddedArtwork,
-                modifier = Modifier.fillMaxSize(0.84f).aspectRatio(1f).align(Alignment.Center)
-            )
+            if (showRaySpectrum) {
+                AudioReactiveRays(
+                    modifier = Modifier.fillMaxSize(),
+                    sessionId = audioSessionId,
+                    isPlaying = isPlaying,
+                    style = visualStyle
+                )
+                if (visualStyle == VisualizerStyle.RADIAL) {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("iWΛY", color = design.accent, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                        Text("SOUND IN MOTION", color = design.accent.copy(alpha = 0.62f), fontSize = 8.sp, letterSpacing = 2.5.sp)
+                    }
+                }
+            } else {
+                VinylRecord(
+                    artworkUri = customArtworkUri,
+                    isPlaying = isPlaying,
+                    embeddedArtwork = embeddedArtwork,
+                    modifier = Modifier.fillMaxSize(0.84f).aspectRatio(1f).align(Alignment.Center)
+                )
+            }
             // Circular track progress: a separate Compose layer, independent
             // from the audio visualizer lifecycle.
             Canvas(Modifier.fillMaxSize()) {
