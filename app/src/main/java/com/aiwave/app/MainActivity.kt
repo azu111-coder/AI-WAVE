@@ -1602,7 +1602,7 @@ fun MiniPlayer(
             Text(
                 if (isPlaying) "Ⅱ" else "▶",
                 color = White,
-                fontSize = 22.sp
+                fontSize = (22 * design.controlScale).sp
             )
         }
     }
@@ -1768,6 +1768,7 @@ fun FullPlayerScreen(
                     artworkUri = customArtworkUri,
                     isPlaying = isPlaying,
                     embeddedArtwork = embeddedArtwork,
+                    artworkAlpha = design.artworkAlpha,
                     modifier = Modifier.fillMaxSize(0.84f).aspectRatio(1f).align(Alignment.Center)
                         .graphicsLayer { scaleX = design.visualizerScale; scaleY = design.visualizerScale }
                 )
@@ -1831,17 +1832,17 @@ fun FullPlayerScreen(
             Text(
                 "iWAY / SPATIAL AUDIO",
                 color = Color.White.copy(alpha = 0.78f),
-                fontSize = 9.sp,
+                fontSize = (9 * design.textScale).sp,
                 letterSpacing = 3.sp,
-                fontFamily = PixelFont,
+                fontFamily = if (design.pixelFont) PixelFont else FontFamily.Default,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
             )
             Text(
                 "MUSIC YOUR WAY_",
                 color = Color.White.copy(alpha = 0.76f),
-                fontSize = 9.sp,
+                fontSize = (9 * design.textScale).sp,
                 letterSpacing = 4.sp,
-                fontFamily = PixelFont,
+                fontFamily = if (design.pixelFont) PixelFont else FontFamily.Default,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
             )
         }
@@ -1950,7 +1951,7 @@ fun FullPlayerScreen(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(currentPosition), color = mutedTint, fontSize = (11 * design.textScale).sp, fontFamily = if (design.pixelFont) PixelFont else FontFamily.Default)
-            Text(formatTime(duration), color = mutedTint, fontSize = 11.sp, fontFamily = PixelFont)
+            Text(formatTime(duration), color = mutedTint, fontSize = (11 * design.textScale).sp, fontFamily = if (design.pixelFont) PixelFont else FontFamily.Default)
         }
 
         Spacer(Modifier.height(5.dp))
