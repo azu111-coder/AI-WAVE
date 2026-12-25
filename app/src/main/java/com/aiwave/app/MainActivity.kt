@@ -2032,9 +2032,9 @@ private fun PlayerTransportControl(
             .clip(shape)
             .background(
                 when {
-                    futuristic -> Color(0xFF080D14).copy(alpha = 0.96f)
+                    futuristic -> Brush.linearGradient(listOf(Color(0xFF101A28), Color(0xFF05080D)))
                     signature -> Brush.linearGradient(listOf(Color(0xFF44484E), Color(0xFF111317), Color(0xFF30343A)))
-                    else -> Brush.linearGradient(listOf(Color(0x332FFFFFF), Color(0x111FFFFFF)))
+                    else -> Brush.linearGradient(listOf(Color(0x33FFFFFF), Color(0x11FFFFFF)))
                 }
             )
             .border(if (central) 2.dp else 1.dp, outline, shape)
