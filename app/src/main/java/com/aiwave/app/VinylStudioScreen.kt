@@ -166,7 +166,8 @@ fun VinylRecord(
     artworkUri: String?,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
-    embeddedArtwork: Bitmap? = null
+    embeddedArtwork: Bitmap? = null,
+    artworkAlpha: Float = 1f
 ) {
     val context = LocalContext.current
     var customBitmap by remember(artworkUri) { mutableStateOf<Bitmap?>(null) }
@@ -194,7 +195,7 @@ fun VinylRecord(
                 Image(
                     bitmap = artwork.asImageBitmap(),
                     contentDescription = "Обложка виниловой пластинки",
-                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    modifier = Modifier.fillMaxSize().clip(CircleShape).graphicsLayer { alpha = artworkAlpha },
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                 )
             } else {
