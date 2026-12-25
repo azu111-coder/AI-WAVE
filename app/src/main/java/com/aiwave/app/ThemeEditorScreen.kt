@@ -41,6 +41,20 @@ fun ThemeEditorScreen(
             TextButton(onClick = onReset) { Text("СБРОСИТЬ", color = design.accent) }
         }
 
+        EditorSection("СТИЛЬ УПРАВЛЕНИЯ ПЛЕЕРОМ", "Выбери оформление кнопок воспроизведения", ink, muted) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                ControlStyleChoice("MINIMAL", "◁   ●   ▷", design.controlStyle == "MINIMAL_GLASS", ink, design.accent, Modifier.weight(1f)) {
+                    onDesignChange(design.copy(controlStyle = "MINIMAL_GLASS"))
+                }
+                ControlStyleChoice("SIGNATURE", "◁  ◎  ▷", design.controlStyle == "IWAY_SIGNATURE", ink, design.accent, Modifier.weight(1f)) {
+                    onDesignChange(design.copy(controlStyle = "IWAY_SIGNATURE"))
+                }
+                ControlStyleChoice("FUTURE", "〈 ◈ 〉", design.controlStyle == "FUTURISTIC", ink, design.accent, Modifier.weight(1f)) {
+                    onDesignChange(design.copy(controlStyle = "FUTURISTIC"))
+                }
+            }
+        }
+
         EditorSection("ФОН", "Выбери основной фон", ink, muted) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 backgrounds.forEach { color ->
@@ -104,6 +118,31 @@ fun ThemeEditorScreen(
 
         Text("ТЕМЫ СОХРАНЯЮТСЯ АВТОМАТИЧЕСКИ. ВЫБЕРИ ГОТОВЫЙ СТИЛЬ ИЛИ ДОРАБОТАЙ ЕГО НИЖЕ.", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+
+@Composable
+private fun ControlStyleChoice(
+    title: String,
+    preview: String,
+    selected: Boolean,
+    ink: Color,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(10.dp))
+            .background(if (selected) accent.copy(alpha = 0.16f) else ink.copy(alpha = 0.06f))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text(preview, color = accent, fontSize = 15.sp, maxLines = 1)
+        Text(title, color = if (selected) accent else ink, fontSize = 8.sp, letterSpacing = 0.5.sp)
+        Text(if (selected) "✓ ACTIVE" else "SELECT", color = if (selected) accent else ink.copy(alpha = 0.55f), fontSize = 7.sp)
     }
 }
 
