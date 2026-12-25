@@ -223,8 +223,8 @@ fun VinylRecord(
                     size = androidx.compose.ui.geometry.Size(r * 2f, r * 2f),
                     style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
                 )
-                drawCircle(Color.Black.copy(alpha = 0.55f), radius = size.minDimension * 0.045f)
-                drawCircle(Color.White.copy(alpha = 0.48f), radius = size.minDimension * 0.055f, style = Stroke(width = 1.dp.toPx()))
+                drawCircle(Color.Black.copy(alpha = 0.72f), radius = size.minDimension * 0.018f)
+                drawCircle(Color.White.copy(alpha = 0.38f), radius = size.minDimension * 0.024f, style = Stroke(width = 0.7.dp.toPx()))
             }
         }
         Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape))
