@@ -804,7 +804,8 @@ fun MainNavigation(
                 AppTab.VINYL -> VinylStudioScreen(
                     track = selectedTrack,
                     selectedArtworkUri = vinylArtworkUri,
-                    onArtworkSelected = onArtworkSelected
+                    onArtworkSelected = onArtworkSelected,
+                    onBack = { onTabSelected(AppTab.LIBRARY) }
                 )
 
                 AppTab.PRESETS -> PresetsScreen(
