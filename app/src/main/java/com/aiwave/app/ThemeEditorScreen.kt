@@ -88,7 +88,7 @@ fun ThemeEditorScreen(
             ValueSlider("ОБЛОЖКА АЛЬБОМА", design.artworkAlpha, 0.1f, 1f, "${(design.artworkAlpha * 100).toInt()}%", ink, design.accent) {
                 onDesignChange(design.copy(artworkAlpha = it))
             }
-            ValueSlider("ЭЛЕМЕНТЫ УПРАВЛЕНИЯ", design.controlAlpha, 0.1f, 1f, "${(design.controlAlpha * 100).toInt()}%", ink, design.accent) {
+            ValueSlider("ПРОЗРАЧНОСТЬ АКЦЕНТНЫХ ЭЛЕМЕНТОВ", design.controlAlpha, 0.1f, 1f, "${(design.controlAlpha * 100).toInt()}%", ink, design.accent) {
                 onDesignChange(design.copy(controlAlpha = it))
             }
             ValueSlider("ЗНАЧКИ КНОПОК", design.iconAlpha, 0.1f, 1f, "${(design.iconAlpha * 100).toInt()}%", ink, design.accent) {
