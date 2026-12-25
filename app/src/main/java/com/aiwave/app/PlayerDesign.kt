@@ -21,6 +21,7 @@ data class PlayerDesign(
     val progressAlpha: Float = 0.9f,
     val pixelFont: Boolean = true,
     val playerStyle: String = "ORIGINAL",
+    val controlStyle: String = "MINIMAL_GLASS",
     val themeId: String = "MONOLITH"
 ) {
     val background: Color get() = Color(backgroundColor)
@@ -174,6 +175,7 @@ object PlayerDesignSettings {
             progressAlpha = p.getFloat("progress_alpha", 0.9f).coerceIn(0.1f, 1f),
             pixelFont = p.getBoolean("pixel_font", true),
             playerStyle = p.getString("player_style", "ORIGINAL") ?: "ORIGINAL",
+            controlStyle = p.getString("control_style", "MINIMAL_GLASS") ?: "MINIMAL_GLASS",
             themeId = p.getString("theme_id", "MONOLITH") ?: "MONOLITH"
         )
     }
@@ -195,6 +197,7 @@ object PlayerDesignSettings {
             .putFloat("progress_alpha", design.progressAlpha)
             .putBoolean("pixel_font", design.pixelFont)
             .putString("player_style", design.playerStyle)
+            .putString("control_style", design.controlStyle)
             .putString("theme_id", design.themeId)
             .apply()
     }
