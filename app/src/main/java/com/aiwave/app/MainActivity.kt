@@ -1561,7 +1561,7 @@ fun MiniPlayer(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 7.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(design.cornerRadius.dp))
             .background(design.panel)
             .clickable { onClick() }
             .padding(12.dp),
@@ -1583,18 +1583,18 @@ fun MiniPlayer(
             Text(
                 track.title,
                 color = White,
-                fontSize = 12.sp,
+                fontSize = (12 * design.textScale).sp,
                 fontWeight = FontWeight.Normal,
-                fontFamily = PixelFont,
+                fontFamily = if (design.pixelFont) PixelFont else FontFamily.Default,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 track.artist,
                 color = MidGray,
-                fontSize = 10.sp,
+                fontSize = (10 * design.textScale).sp,
                 fontWeight = FontWeight.Normal,
-                fontFamily = PixelFont
+                fontFamily = if (design.pixelFont) PixelFont else FontFamily.Default
             )
         }
 
@@ -1731,9 +1731,9 @@ fun FullPlayerScreen(
             Text(
                 "iWΛY",
                 color = iconTint,
-                fontSize = 22.sp,
+                fontSize = (22 * design.textScale).sp,
                 fontWeight = FontWeight.Normal,
-                fontFamily = PixelFont,
+                fontFamily = if (design.pixelFont) PixelFont else FontFamily.Default,
                 letterSpacing = 3.sp
             )
             Spacer(Modifier.weight(1f))
@@ -1749,7 +1749,7 @@ fun FullPlayerScreen(
         ) {
             if (visualStyle == VisualizerStyle.RADIAL) {
                 AudioReactiveRays(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = design.visualizerScale; scaleY = design.visualizerScale },
                     sessionId = audioSessionId,
                     isPlaying = isPlaying,
                     style = visualStyle
@@ -1769,6 +1769,7 @@ fun FullPlayerScreen(
                     isPlaying = isPlaying,
                     embeddedArtwork = embeddedArtwork,
                     modifier = Modifier.fillMaxSize(0.84f).aspectRatio(1f).align(Alignment.Center)
+                        .graphicsLayer { scaleX = design.visualizerScale; scaleY = design.visualizerScale }
                 )
             }
             // Circular track progress: a separate Compose layer, independent
@@ -1871,9 +1872,9 @@ fun FullPlayerScreen(
                 Text(
                     track.title,
                     color = iconTint,
-                    fontSize = 17.sp,
+                    fontSize = (17 * design.textScale).sp,
                     fontWeight = FontWeight.Medium,
-                    fontFamily = PixelFont,
+                    fontFamily = if (design.pixelFont) PixelFont else FontFamily.Default,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1881,8 +1882,8 @@ fun FullPlayerScreen(
                 Text(
                     track.artist,
                     color = mutedTint,
-                    fontSize = 12.sp,
-                    fontFamily = PixelFont,
+                    fontSize = (12 * design.textScale).sp,
+                    fontFamily = if (design.pixelFont) PixelFont else FontFamily.Default,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1948,7 +1949,7 @@ fun FullPlayerScreen(
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatTime(currentPosition), color = mutedTint, fontSize = 11.sp, fontFamily = PixelFont)
+            Text(formatTime(currentPosition), color = mutedTint, fontSize = (11 * design.textScale).sp, fontFamily = if (design.pixelFont) PixelFont else FontFamily.Default)
             Text(formatTime(duration), color = mutedTint, fontSize = 11.sp, fontFamily = PixelFont)
         }
 
@@ -1960,7 +1961,7 @@ fun FullPlayerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onPrevious, contentPadding = PaddingValues(8.dp)) {
-                Text("◀|", color = iconTint, fontSize = 27.sp)
+                Text("◀|", color = iconTint, fontSize = (27 * design.controlScale).sp)
             }
             Button(
                 onClick = onPlayPause,
@@ -1979,7 +1980,7 @@ fun FullPlayerScreen(
                 )
             }
             TextButton(onClick = onNext, contentPadding = PaddingValues(8.dp)) {
-                Text("|▶", color = iconTint, fontSize = 27.sp)
+                Text("|▶", color = iconTint, fontSize = (27 * design.controlScale).sp)
             }
         }
 
