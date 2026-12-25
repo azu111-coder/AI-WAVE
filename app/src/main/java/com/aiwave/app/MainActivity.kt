@@ -797,8 +797,7 @@ fun MainNavigation(
                     tracks, favoriteTracks, uploadingTrackUri, onUploadTrack,
                     remoteTracks, remoteLoading, remoteError, downloadingCloudUri,
                     onRefreshRemote, onDownloadCloudTrack,
-                    onDeleteTracks, selectedTrack, onPlayTrack, onAddTrack,
-                    onOpenVinyl = { onTabSelected(AppTab.VINYL) }
+                    onDeleteTracks, selectedTrack, onPlayTrack, onAddTrack
                 )
 
                 AppTab.VINYL -> VinylStudioScreen(
@@ -824,7 +823,14 @@ fun MainNavigation(
                     onVisualStyleChange = onVisualStyleChange
                 )
 
-                AppTab.SETTINGS -> ThemeEditorScreen(playerDesign, onPlayerDesignChange, onResetPlayerDesign)
+                AppTab.SETTINGS -> StudioScreen(
+                    design = playerDesign,
+                    onDesignChange = onPlayerDesignChange,
+                    onReset = onResetPlayerDesign,
+                    track = selectedTrack,
+                    artworkUri = vinylArtworkUri,
+                    onArtworkSelected = onArtworkSelected
+                )
             }
             }
         }
@@ -1136,6 +1142,47 @@ fun SearchScreen(
 }
 
 @Composable
+private fun StudioScreen(
+    design: PlayerDesign,
+    onDesignChange: (PlayerDesign) -> Unit,
+    onReset: () -> Unit,
+    track: Track?,
+    artworkUri: String?,
+    onArtworkSelected: (String?) -> Unit
+) {
+    var showVinylStudio by rememberSaveable { mutableStateOf(false) }
+    if (showVinylStudio) {
+        VinylStudioScreen(
+            track = track,
+            selectedArtworkUri = artworkUri,
+            onArtworkSelected = onArtworkSelected,
+            onBack = { showVinylStudio = false }
+        )
+    } else {
+        Column(Modifier.fillMaxSize().background(design.backgroundBrush)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(design.panel)
+                    .clickable { showVinylStudio = true }
+                    .padding(horizontal = 15.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("◉", color = design.accent, fontSize = 25.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("VINYL STUDIO", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("СВОИ ОБЛОЖКИ И ВИНИЛОВЫЕ ПЛАСТИНКИ", color = MidGray, fontSize = 8.sp, letterSpacing = 0.6.sp)
+                }
+                Text("›", color = design.accent, fontSize = 24.sp)
+            }
+            Box(Modifier.weight(1f)) {
+                ThemeEditorScreen(design, onDesignChange, onReset)
+            }
+        }
+    }
+}
+
+@Composable
 fun LibraryScreen(
     tracks: List<Track>,
     favoriteTracks: List<Track>,
@@ -1150,8 +1197,7 @@ fun LibraryScreen(
     onDeleteTracks: (List<Track>) -> Unit,
     selectedTrack: Track?,
     onPlayTrack: (Track) -> Unit,
-    onAddTrack: () -> Unit,
-    onOpenVinyl: () -> Unit
+    onAddTrack: () -> Unit
 ) {
     var selectionMode by remember { mutableStateOf(false) }
     val selectedUris = remember { mutableStateListOf<String>() }
@@ -1194,21 +1240,6 @@ fun LibraryScreen(
                 Text("×", color = MidGray, fontSize = 20.sp,
                     modifier = Modifier.clickable { query = "" }.padding(start = 8.dp))
             }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                .background(design.panel).clickable(onClick = onOpenVinyl)
-                .padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("◉", color = design.accent, fontSize = 25.sp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("VINYL STUDIO", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("СВОИ ОБЛОЖКИ И ВИНИЛОВЫЕ ПЛАСТИНКИ", color = MidGray, fontSize = 8.sp, letterSpacing = 0.6.sp)
-            }
-            Text("›", color = design.accent, fontSize = 24.sp)
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
