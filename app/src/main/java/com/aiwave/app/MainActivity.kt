@@ -859,6 +859,7 @@ fun MainNavigation(
                             AppTab.HOME -> Icons.Filled.Home
                             AppTab.SEARCH -> Icons.Filled.LibraryMusic
                             AppTab.LIBRARY -> Icons.Filled.LibraryMusic
+                            AppTab.VINYL -> Icons.Filled.LibraryMusic
                             AppTab.PRESETS -> Icons.Filled.Tune
                             AppTab.THEMES -> Icons.Filled.Tune
                             AppTab.SETTINGS -> Icons.Filled.Settings
