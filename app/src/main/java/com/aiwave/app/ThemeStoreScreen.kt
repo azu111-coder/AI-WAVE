@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,19 +38,29 @@ fun ThemeStoreScreen(
         Text("Выбери атмосферу интерфейса. Цвета, панели и акценты применяются сразу.", color = muted, fontSize = 11.sp)
 
         ThemePackCatalog.all.forEach { pack ->
-            val active = design.themeId == pack.id
-            val accent = Color(pack.design.accentColor)
+            val variants = (0..2).map { ThemePackCatalog.variant(pack, it) }
+            val selectedVariant = when {
+                design.themeId == pack.id -> 0
+                design.themeId.startsWith("${pack.id}_V") ->
+                    (design.themeId.substringAfter("_V").toIntOrNull()?.minus(1) ?: 0).coerceIn(0, 2)
+                else -> -1
+            }
+            val active = selectedVariant >= 0
+            val activeDesign = if (active) variants[selectedVariant] else pack.design
+            val accent = Color(activeDesign.accentColor)
+            fun applyVariant(index: Int) {
+                val chosen = variants[index]
+                onApplyTheme(chosen.copy(
+                    textScale = design.textScale, controlScale = design.controlScale,
+                    visualizerScale = design.visualizerScale, panelAlpha = design.panelAlpha,
+                    artworkAlpha = design.artworkAlpha, controlAlpha = design.controlAlpha,
+                    iconAlpha = design.iconAlpha, buttonAlpha = design.buttonAlpha,
+                    progressAlpha = design.progressAlpha
+                ))
+            }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pack.design.backgroundBrush)
-                    .clickable {
-                        onApplyTheme(pack.design.copy(
-                            textScale = design.textScale, controlScale = design.controlScale,
-                            visualizerScale = design.visualizerScale, panelAlpha = design.panelAlpha,
-                            artworkAlpha = design.artworkAlpha, controlAlpha = design.controlAlpha,
-                            iconAlpha = design.iconAlpha, buttonAlpha = design.buttonAlpha,
-                            progressAlpha = design.progressAlpha
-                        ))
-                    }.padding(16.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(activeDesign.backgroundBrush)
+                    .clickable { applyVariant(0) }.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -64,11 +75,20 @@ fun ThemeStoreScreen(
                         .background(Color.Black.copy(alpha = 0.22f)).padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf(pack.design.backgroundColor, pack.design.panelColor, pack.design.accentColor).forEach { swatch ->
-                        Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(7.dp)).background(Color(swatch)))
+                    variants.forEachIndexed { index, variant ->
+                        val chosen = selectedVariant == index
+                        Box(
+                            Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(7.dp))
+                                .background(Color(variant.accentColor))
+                                .then(if (chosen) Modifier.border(2.dp, Color.White, RoundedCornerShape(7.dp)) else Modifier)
+                                .clickable { applyVariant(index) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (chosen) Text("✓", color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        }
                     }
                     Box(Modifier.weight(1.3f).height(34.dp).clip(RoundedCornerShape(7.dp))
-                        .background(pack.design.panel).padding(5.dp), contentAlignment = Alignment.Center) {
+                        .background(activeDesign.panel).padding(5.dp), contentAlignment = Alignment.Center) {
                         Text("iWΛY  ▶", color = accent, fontSize = 10.sp, letterSpacing = 1.sp)
                     }
                 }

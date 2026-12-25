@@ -49,7 +49,7 @@ fun ThemeEditorScreen(
                 ThemePackCatalog.all.forEach { pack ->
                     ThemePackCard(
                         pack = pack,
-                        selected = design.themeId == pack.id
+                        selected = design.themeId == pack.id || design.themeId.startsWith("${pack.id}_V")
                     ) {
                         onDesignChange(
                             pack.design.copy(
@@ -218,7 +218,7 @@ private fun ValueSlider(label: String, value: Float, minimum: Float, maximum: Fl
             Text(valueLabel, color = accent, fontSize = 10.sp)
         }
         Slider(
-            modifier = Modifier.height(26.dp),
+            modifier = Modifier.height(18.dp),
             value = value,
             onValueChange = onChange,
             valueRange = minimum..maximum,

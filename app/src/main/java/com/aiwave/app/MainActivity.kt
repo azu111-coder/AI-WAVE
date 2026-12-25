@@ -155,6 +155,9 @@ fun iWayApp(incomingUri: Uri?) {
     var currentPosition by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == AppTab.SEARCH) selectedTab = AppTab.LIBRARY
+    }
     var audioSessionId by remember { mutableIntStateOf(0) }
     var selectedPreset by remember { mutableStateOf(context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE).getString("eq_preset", "NORMAL") ?: "NORMAL") }
     val scope = rememberCoroutineScope()
@@ -778,11 +781,7 @@ fun MainNavigation(
                     onAddTrack, onPlayTrack, onPlayPause, onOpenPlayer
                 )
 
-                AppTab.SEARCH -> SearchScreen(
-                    tracks, selectedTrack, onPlayTrack
-                )
-
-                AppTab.LIBRARY -> LibraryScreen(
+                AppTab.SEARCH, AppTab.LIBRARY -> LibraryScreen(
                     tracks, favoriteTracks, uploadingTrackUri, onUploadTrack,
                     remoteTracks, remoteLoading, remoteError, downloadingCloudUri,
                     onRefreshRemote, onDownloadCloudTrack,
@@ -825,7 +824,6 @@ fun MainNavigation(
         ) {
             val tabs = listOf(
                 AppTab.HOME to "ГЛАВНАЯ",
-                AppTab.SEARCH to "ПОИСК",
                 AppTab.LIBRARY to "МЕДИАТЕКА",
                 AppTab.PRESETS to "AUDIO LAB",
                 AppTab.THEMES to "THEME STORE",
@@ -839,7 +837,7 @@ fun MainNavigation(
                     icon = {
                         val image = when (tab) {
                             AppTab.HOME -> Icons.Filled.Home
-                            AppTab.SEARCH -> Icons.Filled.Search
+                            AppTab.SEARCH -> Icons.Filled.LibraryMusic
                             AppTab.LIBRARY -> Icons.Filled.LibraryMusic
                             AppTab.PRESETS -> Icons.Filled.Tune
                             AppTab.THEMES -> Icons.Filled.Tune
@@ -1130,7 +1128,11 @@ fun LibraryScreen(
     var selectionMode by remember { mutableStateOf(false) }
     val selectedUris = remember { mutableStateListOf<String>() }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
     val design = LocalPlayerDesign.current
+    val filteredTracks = tracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) }
+    val filteredFavorites = favoriteTracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) }
+    val filteredRemoteTracks = remoteTracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1139,6 +1141,32 @@ fun LibraryScreen(
     ) {
         Spacer(Modifier.height(25.dp))
         ScreenTitle("МЕДИАТЕКА", "ТЕЛЕФОН + ОБЛАКО iWAY")
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(design.panel).padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Filled.Search, contentDescription = "Поиск", tint = MidGray, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                textStyle = TextStyle(color = White, fontSize = 14.sp),
+                decorationBox = { inner ->
+                    Box {
+                        if (query.isEmpty()) Text("ПОИСК В МЕДИАТЕКЕ...", color = MidGray, fontSize = 12.sp)
+                        inner()
+                    }
+                }
+            )
+            if (query.isNotEmpty()) {
+                Text("×", color = MidGray, fontSize = 20.sp,
+                    modifier = Modifier.clickable { query = "" }.padding(start = 8.dp))
+            }
+        }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (selectionMode) "ВЫБРАНО: ${selectedUris.size}" else "Треков на телефоне: ${tracks.size}", color = design.accent, fontSize = 10.sp, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
@@ -1153,12 +1181,15 @@ fun LibraryScreen(
                     Text("★ ИЗБРАННОЕ", color = Green, fontSize = 11.sp, letterSpacing = 2.sp)
                     Spacer(Modifier.height(6.dp))
                 }
-                itemsIndexed(favoriteTracks) { index, track ->
+                itemsIndexed(filteredFavorites) { index, track ->
                     TrackRow(track, index + 1, selectedTrack?.uri == track.uri, onClick = { onPlayTrack(track) })
                 }
                 item { Spacer(Modifier.height(14.dp)); Text("МОЯ МУЗЫКА", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp) }
             }
-            itemsIndexed(tracks) { index, track ->
+            if (query.isNotBlank() && filteredFavorites.isEmpty() && filteredTracks.isEmpty() && filteredRemoteTracks.isEmpty()) {
+                item { Text("НИЧЕГО НЕ НАЙДЕНО", color = MidGray, fontSize = 11.sp, modifier = Modifier.padding(vertical = 18.dp)) }
+            }
+            itemsIndexed(filteredTracks) { index, track ->
                 val isMarked = track.uri.toString() in selectedUris
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (selectionMode) {
@@ -1203,7 +1234,7 @@ fun LibraryScreen(
                     Text("В облаке пока нет аудиофайлов", color = MidGray, fontSize = 11.sp)
                 }
             }
-            itemsIndexed(remoteTracks) { index, track ->
+            itemsIndexed(filteredRemoteTracks) { index, track ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         TrackRow(track, index + 1, selectedTrack?.uri == track.uri, onClick = { onPlayTrack(track) })
@@ -1856,9 +1887,9 @@ fun FullPlayerScreen(
         ) {
             listOf(
                 Triple(AppTab.HOME, "HOME", Icons.Filled.Home),
-                Triple(AppTab.SEARCH, "SEARCH", Icons.Filled.Search),
                 Triple(AppTab.LIBRARY, "LIBRARY", Icons.Filled.LibraryMusic),
                 Triple(AppTab.PRESETS, "AUDIO", Icons.Filled.Tune),
+                Triple(AppTab.THEMES, "THEME", Icons.Filled.Tune),
                 Triple(AppTab.SETTINGS, "STUDIO", Icons.Filled.Settings)
             ).forEach { (tab, label, icon) ->
                 Column(

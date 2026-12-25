@@ -30,13 +30,19 @@ data class PlayerDesign(
     // Each theme owns its own atmospheric background. This stays in Compose:
     // no image decoding, network requests, or impact on the playback pipeline.
     val backgroundBrush: Brush
-        get() = when (themeId) {
-            "CYBERPUNK" -> Brush.verticalGradient(listOf(Color(0xFF080B18), Color(0xFF17102A), Color(0xFF05070D)))
-            "DEEP_SPACE" -> Brush.verticalGradient(listOf(Color(0xFF050816), Color(0xFF101A38), Color(0xFF070611)))
-            "AURORA" -> Brush.verticalGradient(listOf(Color(0xFF061714), Color(0xFF0B2829), Color(0xFF050C12)))
-            "AMBER_FILM" -> Brush.verticalGradient(listOf(Color(0xFF1A100B), Color(0xFF2A1B12), Color(0xFF090807)))
-            "PURE" -> Brush.verticalGradient(listOf(Color(0xFF101216), Color(0xFF1C222A), Color(0xFF080A0D)))
-            else -> Brush.verticalGradient(listOf(Color(backgroundColor), Color(panelColor), Color(backgroundColor)))
+        get() {
+            val baseThemeId = themeId.substringBefore("_V")
+            val variant = themeId.substringAfter("_V", "1").toIntOrNull() ?: 1
+            return if (variant > 1) {
+                Brush.verticalGradient(listOf(Color(backgroundColor), Color(panelColor), Color(backgroundColor)))
+            } else when (baseThemeId) {
+                "CYBERPUNK" -> Brush.verticalGradient(listOf(Color(0xFF080B18), Color(0xFF17102A), Color(0xFF05070D)))
+                "DEEP_SPACE" -> Brush.verticalGradient(listOf(Color(0xFF050816), Color(0xFF101A38), Color(0xFF070611)))
+                "AURORA" -> Brush.verticalGradient(listOf(Color(0xFF061714), Color(0xFF0B2829), Color(0xFF050C12)))
+                "AMBER_FILM" -> Brush.verticalGradient(listOf(Color(0xFF1A100B), Color(0xFF2A1B12), Color(0xFF090807)))
+                "PURE" -> Brush.verticalGradient(listOf(Color(0xFF101216), Color(0xFF1C222A), Color(0xFF080A0D)))
+                else -> Brush.verticalGradient(listOf(Color(backgroundColor), Color(panelColor), Color(backgroundColor)))
+            }
         }
 }
 
@@ -99,7 +105,50 @@ object ThemePackCatalog {
         )
     )
 
-    fun find(id: String): ThemePack = all.firstOrNull { it.id == id } ?: all.first()
+    fun variant(pack: ThemePack, index: Int): PlayerDesign {
+        val palettes: List<Triple<Long, Long, Long>> = when (pack.id) {
+            "MONOLITH" -> listOf(
+                Triple(0xFF08090B, 0xFF17191D, 0xFFE7E9ED),
+                Triple(0xFF111418, 0xFF242A30, 0xFFB8C0CC),
+                Triple(0xFF030405, 0xFF0C0F12, 0xFF858D98)
+            )
+            "CYBERPUNK" -> listOf(
+                Triple(0xFF080B18, 0xFF171329, 0xFF55E6FF),
+                Triple(0xFF0A1020, 0xFF101B35, 0xFF328BA8),
+                Triple(0xFF040710, 0xFF0A1020, 0xFF174B66)
+            )
+            "DEEP_SPACE" -> listOf(
+                Triple(0xFF050816, 0xFF111A35, 0xFF9AABFF),
+                Triple(0xFF080D20, 0xFF151D3B, 0xFF657BC9),
+                Triple(0xFF02040C, 0xFF080E1D, 0xFF394D91)
+            )
+            "AURORA" -> listOf(
+                Triple(0xFF061714, 0xFF102927, 0xFF72F0C0),
+                Triple(0xFF04110F, 0xFF0B201D, 0xFF3BAF91),
+                Triple(0xFF020907, 0xFF071411, 0xFF1F6B59)
+            )
+            "AMBER_FILM" -> listOf(
+                Triple(0xFF1A100B, 0xFF2A1B12, 0xFFFFC078),
+                Triple(0xFF130B07, 0xFF21140C, 0xFFC9823E),
+                Triple(0xFF090604, 0xFF150D08, 0xFF80502A)
+            )
+            else -> listOf(
+                Triple(0xFF101216, 0xFF1C222A, 0xFFE7E9ED),
+                Triple(0xFF171B20, 0xFF252C35, 0xFFB9C1CB),
+                Triple(0xFF080A0D, 0xFF11161C, 0xFF828D9B)
+            )
+        }
+        val safeIndex = index.coerceIn(0, 2)
+        val palette = palettes[safeIndex]
+        return pack.design.copy(
+            backgroundColor = palette.first,
+            panelColor = palette.second,
+            accentColor = palette.third,
+            themeId = "${pack.id}_V${safeIndex + 1}"
+        )
+    }
+
+    fun find(id: String): ThemePack = all.firstOrNull { it.id == id || id.startsWith("${it.id}_V") } ?: all.first()
 }
 
 val LocalPlayerDesign = staticCompositionLocalOf { PlayerDesign() }
