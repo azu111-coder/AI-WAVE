@@ -826,7 +826,7 @@ fun MainNavigation(
                 AppTab.HOME to "ГЛАВНАЯ",
                 AppTab.LIBRARY to "МЕДИАТЕКА",
                 AppTab.PRESETS to "AUDIO LAB",
-                AppTab.THEMES to "THEME STORE",
+                AppTab.THEMES to "ТЕМЫ",
                 AppTab.SETTINGS to "STUDIO"
             )
 
@@ -848,8 +848,13 @@ fun MainNavigation(
                     label = {
                         Text(
                             text = label,
-                            fontSize = 8.sp,
-                            letterSpacing = 1.sp
+                            modifier = Modifier.fillMaxWidth(),
+                            fontSize = 7.sp,
+                            letterSpacing = 0.25.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
@@ -875,6 +880,7 @@ fun ScreenTitle(
             text = title,
             color = design.accent,
             fontSize = (27 * design.textScale).sp,
+            lineHeight = (33 * design.textScale).sp,
             fontWeight = FontWeight.Black,
             letterSpacing = 2.sp
         )
