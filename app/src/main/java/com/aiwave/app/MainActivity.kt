@@ -162,9 +162,21 @@ fun iWayApp(incomingUri: Uri?) {
     var selectedPreset by remember { mutableStateOf(context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE).getString("eq_preset", "NORMAL") ?: "NORMAL") }
     val scope = rememberCoroutineScope()
     val playerPrefs = remember { context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE) }
-    var vinylArtworkUri by remember { mutableStateOf<String?>(null) }
+    // One persistent custom vinyl sleeve for the whole player, independent of the current track.
+    var vinylArtworkUri by remember {
+        mutableStateOf(playerPrefs.getString("vinyl_artwork_global", null))
+    }
     LaunchedEffect(selectedTrack?.uri) {
-        vinylArtworkUri = selectedTrack?.uri?.let { playerPrefs.getString("vinyl_artwork_${it}", null) }
+        // Migrate an older per-track selection once, without letting later track changes reset it.
+        if (vinylArtworkUri.isNullOrBlank()) {
+            val legacyArtwork = selectedTrack?.uri?.let {
+                playerPrefs.getString("vinyl_artwork_${it}", null)
+            }
+            if (!legacyArtwork.isNullOrBlank()) {
+                vinylArtworkUri = legacyArtwork
+                playerPrefs.edit().putString("vinyl_artwork_global", legacyArtwork).apply()
+            }
+        }
     }
     var visualStyle by remember { mutableStateOf(VisualizerStyle.fromId(playerPrefs.getString("visualizer_style", "RADIAL"))) }
     fun updateVisualStyle(style: VisualizerStyle) {
@@ -718,8 +730,8 @@ fun iWayApp(incomingUri: Uri?) {
                         },
                         vinylArtworkUri = vinylArtworkUri,
                         onArtworkSelected = { uri ->
-                            selectedTrack?.let { playerPrefs.edit().putString("vinyl_artwork_${it.uri}", uri).apply() }
                             vinylArtworkUri = uri
+                            playerPrefs.edit().putString("vinyl_artwork_global", uri).apply()
                         }
                     )
                 }
