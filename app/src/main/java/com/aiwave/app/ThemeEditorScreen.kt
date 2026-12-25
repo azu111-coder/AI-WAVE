@@ -41,53 +41,6 @@ fun ThemeEditorScreen(
             TextButton(onClick = onReset) { Text("СБРОСИТЬ", color = design.accent) }
         }
 
-        EditorSection("КОЛЛЕКЦИЯ ТЕМ", "Шесть цельных оформлений. Выбор меняет атмосферу всего интерфейса.", ink, muted) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                ThemePackCatalog.all.forEach { pack ->
-                    ThemePackCard(
-                        pack = pack,
-                        selected = design.themeId == pack.id || design.themeId.startsWith("${pack.id}_V")
-                    ) {
-                        onDesignChange(
-                            pack.design.copy(
-                                textScale = design.textScale,
-                                controlScale = design.controlScale,
-                                visualizerScale = design.visualizerScale,
-                                panelAlpha = design.panelAlpha,
-                                artworkAlpha = design.artworkAlpha,
-                                controlAlpha = design.controlAlpha,
-                                iconAlpha = design.iconAlpha,
-                                buttonAlpha = design.buttonAlpha,
-                                progressAlpha = design.progressAlpha
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
-
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(design.cornerRadius.dp)).background(design.panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("ПРЕДПРОСМОТР", color = muted, fontSize = 9.sp, letterSpacing = 2.sp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size((54 * design.controlScale).dp).clip(RoundedCornerShape((design.cornerRadius * 0.7f).dp)).background(design.accent), contentAlignment = Alignment.Center) {
-                    Text("▶", color = design.background, fontSize = (20 * design.controlScale).sp)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("ВАШ ТРЕК", color = ink, fontSize = (14 * design.textScale).sp)
-                    Text("МУЗЫКА / iWAY", color = muted, fontSize = (9 * design.textScale).sp)
-                }
-                Text("•••", color = design.accent, fontSize = 18.sp)
-            }
-            Box(Modifier.fillMaxWidth().height((5 * design.visualizerScale).dp).clip(CircleShape).background(ink.copy(alpha = 0.12f))) {
-                Box(Modifier.fillMaxWidth(0.68f).fillMaxHeight().clip(CircleShape).background(design.accent))
-            }
-        }
-
         EditorSection("ФОН", "Выбери основной фон", ink, muted) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 backgrounds.forEach { color ->
@@ -151,46 +104,6 @@ fun ThemeEditorScreen(
 
         Text("ТЕМЫ СОХРАНЯЮТСЯ АВТОМАТИЧЕСКИ. ВЫБЕРИ ГОТОВЫЙ СТИЛЬ ИЛИ ДОРАБОТАЙ ЕГО НИЖЕ.", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(20.dp))
-    }
-}
-
-@Composable
-private fun ThemePackCard(pack: ThemePack, selected: Boolean, onClick: () -> Unit) {
-    val accent = Color(pack.design.accentColor)
-    Column(
-        Modifier
-            .width(158.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(pack.design.backgroundBrush)
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(9.dp).clip(CircleShape).background(accent)
-            )
-            Spacer(Modifier.weight(1f))
-            if (selected) {
-                Text("✓ ACTIVE", color = accent, fontSize = 8.sp, letterSpacing = 1.sp)
-            } else {
-                Text("PREVIEW", color = Color.White.copy(alpha = 0.48f), fontSize = 8.sp, letterSpacing = 1.sp)
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(pack.title, color = Color.White, fontSize = 14.sp, letterSpacing = 1.2.sp)
-        Text(pack.subtitle, color = Color.White.copy(alpha = 0.62f), fontSize = 9.sp, maxLines = 1)
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            listOf(pack.design.backgroundColor, pack.design.panelColor, pack.design.accentColor).forEach { swatch ->
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(5.dp)
-                        .clip(CircleShape)
-                        .background(Color(swatch))
-                )
-            }
-        }
     }
 }
 
