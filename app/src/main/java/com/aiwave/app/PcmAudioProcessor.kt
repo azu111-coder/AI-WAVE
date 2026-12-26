@@ -21,6 +21,18 @@ import kotlin.math.sqrt
  * The sink receives stereo PCM16. Mono and float decoder output are converted safely.
  * Analysis is best-effort and must never interrupt playback.
  */
+object AudioPipelineDiagnostics {
+    @Volatile var sampleRate: Int = 0
+    @Volatile var inputChannels: Int = 0
+    @Volatile var inputEncoding: Int = 0
+    @Volatile var processedFrames: Long = 0L
+    fun summary(): String {
+        val format = when (inputEncoding) { C.ENCODING_PCM_FLOAT -> "PCM float"; C.ENCODING_PCM_16BIT -> "PCM 16-bit"; else -> "ожидание PCM" }
+        val channels = when (inputChannels) { 1 -> "mono"; 2 -> "stereo"; else -> "каналы=" + inputChannels }
+        val rate = if (sampleRate > 0) (sampleRate / 1000f).toString() + " kHz" else "частота неизвестна"
+        return "PCM: " + channels + " · " + format + " · " + rate + " · кадров: " + processedFrames
+    }
+}
 /**
  * Lightweight stereo-width fallback used only when Android has no session virtualizer.
  * This widens the mid/side field; it is not HRTF or head-tracked 3D audio.
@@ -84,6 +96,9 @@ class PcmAudioProcessor : BaseAudioProcessor() {
 
         inputChannels = inputAudioFormat.channelCount
         inputEncoding = inputAudioFormat.encoding
+        AudioPipelineDiagnostics.sampleRate = inputAudioFormat.sampleRate
+        AudioPipelineDiagnostics.inputChannels = inputAudioFormat.channelCount
+        AudioPipelineDiagnostics.inputEncoding = inputAudioFormat.encoding
         startAnalysisWorker()
 
         return AudioFormat(inputAudioFormat.sampleRate, 2, C.ENCODING_PCM_16BIT)
@@ -152,6 +167,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
         val bytesPerInputFrame = bytesPerSample * inputChannels
         val frameCount = inputBuffer.remaining() / bytesPerInputFrame
         if (frameCount <= 0) return
+        AudioPipelineDiagnostics.processedFrames += frameCount
         val spatialWidth = AudioSpatialDsp.widthFactor
 
         val input = inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
