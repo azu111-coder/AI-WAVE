@@ -121,24 +121,37 @@ object AudioSpatialSound {
     var isAvailable: Boolean = false
         private set
 
+    @Volatile
+    var engineName: String = "iWay Stereo DSP"
+        private set
+
     fun attach(sessionId: Int) {
         if (sessionId <= 0) return
-        if (sessionId == attachedSessionId && virtualizer != null) return
+        if (sessionId == attachedSessionId && isAvailable) return
 
         release()
+        attachedSessionId = sessionId
         try {
             virtualizer = Virtualizer(0, sessionId)
-            attachedSessionId = sessionId
+            engineName = "Android Virtualizer"
             isAvailable = true
         } catch (_: Exception) {
+            // Keep the feature available through the in-player stereo-width DSP.
             virtualizer = null
-            attachedSessionId = 0
-            isAvailable = false
+            engineName = "iWay Stereo DSP"
+            isAvailable = true
         }
     }
 
     fun applyMode(mode: String): Boolean {
-        val effect = virtualizer ?: return false
+        if (attachedSessionId <= 0) return false
+        val effect = virtualizer
+        if (effect == null) {
+            AudioSpatialDsp.setMode(mode)
+            engineName = "iWay Stereo DSP"
+            isAvailable = true
+            return true
+        }
         return try {
             val strength = when (mode) {
                 "NATURAL" -> 250
@@ -154,9 +167,17 @@ object AudioSpatialSound {
                 }
                 effect.enabled = true
             }
+            AudioSpatialDsp.setMode("OFF")
+            engineName = "Android Virtualizer"
+            isAvailable = true
             true
         } catch (_: Exception) {
-            false
+            try { effect.release() } catch (_: Exception) { }
+            virtualizer = null
+            AudioSpatialDsp.setMode(mode)
+            engineName = "iWay Stereo DSP"
+            isAvailable = true
+            true
         }
     }
 
@@ -167,6 +188,8 @@ object AudioSpatialSound {
         }
         virtualizer = null
         attachedSessionId = 0
+        AudioSpatialDsp.setMode("OFF")
+        engineName = "iWay Stereo DSP"
         isAvailable = false
     }
 }
