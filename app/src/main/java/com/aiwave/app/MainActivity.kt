@@ -49,6 +49,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1422,14 +1424,14 @@ fun PresetsScreen(
     onBandChanged: (Int, Int) -> Unit
 ) {
     val presets = listOf("NORMAL", "BASS BOOST", "ROCK", "POP", "JAZZ", "CLASSICAL", "ELECTRONIC", "VOCAL", "TREBLE BOOST")
-    Column(Modifier.fillMaxSize().background(LocalPlayerDesign.current.backgroundBrush).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().background(LocalPlayerDesign.current.backgroundBrush).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
         ScreenTitle("ЭКВАЛАЙЗЕР", "ЭКВАЛАЙЗЕР В РЕАЛЬНОМ ВРЕМЕНИ")
         Spacer(Modifier.height(18.dp))
         Text("ЗВУКОВЫЕ ПРОФИЛИ", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
         Spacer(Modifier.height(10.dp))
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            itemsIndexed(presets) { _, preset ->
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            presets.forEach { preset ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                         .background(if (selectedPreset == preset) White else Panel)
