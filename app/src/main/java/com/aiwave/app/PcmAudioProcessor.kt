@@ -87,7 +87,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
-        if (inputAudioFormat.channelCount !in 1..8 ||
+        if (inputAudioFormat.channelCount !in 1..32 ||
             (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
              inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT)
         ) {
