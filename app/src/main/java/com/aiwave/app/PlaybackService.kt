@@ -125,6 +125,7 @@ object AudioSpatialSound {
     @Volatile var diagnosticSummary: String = "Spatializer ещё не проверен."; private set
     private var spatializer: Spatializer? = null
     private var stateListener: Spatializer.OnSpatializerStateChangedListener? = null
+    @Volatile private var selectedMode: String = "SYSTEM"
 
     fun initialize(context: Context) {
         if (Build.VERSION.SDK_INT < 32) {
@@ -160,13 +161,7 @@ object AudioSpatialSound {
         .build()
 
     fun applyMode(mode: String): Boolean {
-        AudioSpatialDsp.setMode(
-            when (mode) {
-                "STEREO_WIDE" -> "STEREO_WIDE"
-                "SYSTEM" -> if (Build.VERSION.SDK_INT < 32) "NATURAL" else "OFF"
-                else -> "OFF"
-            }
-        )
+        selectedMode = mode
         refresh()
         return true
     }
@@ -187,6 +182,15 @@ object AudioSpatialSound {
             headTrackerAvailable = if (Build.VERSION.SDK_INT >= 33) sp.isHeadTrackerAvailable else false
             val channels = AudioPipelineDiagnostics.inputChannels
             val sampleRate = AudioPipelineDiagnostics.sampleRate.takeIf { it > 0 } ?: 48000
+            // Native Spatializer handles eligible multichannel streams. For ordinary
+            // stereo files, use a restrained iWay stereo-width fallback instead.
+            AudioSpatialDsp.setMode(
+                when (selectedMode) {
+                    "STEREO_WIDE" -> "STEREO_WIDE"
+                    "SYSTEM" -> if (channels in 1..2 || channels == 0) "NATURAL" else "OFF"
+                    else -> "OFF"
+                }
+            )
             val mask = when (channels) {
                 6 -> PlatformAudioFormat.CHANNEL_OUT_5POINT1
                 8 -> PlatformAudioFormat.CHANNEL_OUT_7POINT1_SURROUND
@@ -233,6 +237,7 @@ object AudioSpatialSound {
         spatializer = null; stateListener = null
         isSupported = false; isAvailable = false; isEnabled = false; headTrackerAvailable = false
         AudioSpatialDsp.setMode("OFF")
+        selectedMode = "OFF"
         diagnosticSummary = "Spatializer отключён."
     }
 }
