@@ -13,8 +13,7 @@ data class AudioFormatInfo(
     val format: String,
     val lossless: Boolean,
     val bitrate: String,
-    val sampleRate: String,
-    val channels: String
+    val sampleRate: String
 )
 
 object AudioFormatInspector {
@@ -45,12 +44,9 @@ object AudioFormatInspector {
             val sampleRate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE)
                 ?.toIntOrNull()?.takeIf { it > 0 }
                 ?.let { "${it / 1000f} kHz" } ?: "не определена"
-            val channels = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_NUM_TRACKS)
-                ?.toIntOrNull()?.takeIf { it > 0 }
-                ?.let { "дорожек: $it" } ?: "не определено"
-            AudioFormatInfo(format, lossless, bitrate, sampleRate, channels)
+            AudioFormatInfo(format, lossless, bitrate, sampleRate)
         } catch (_: Exception) {
-            AudioFormatInfo(format, lossless, "недоступен", "недоступна", "недоступно")
+            AudioFormatInfo(format, lossless, "недоступен", "недоступна")
         } finally {
             runCatching { retriever.release() }
         }
