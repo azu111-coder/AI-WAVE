@@ -1472,6 +1472,7 @@ fun PresetsScreen(
     onPresetSelected: (String) -> Unit,
     spatialMode: String,
     spatialAvailable: Boolean,
+    spatialDiagnostics: String,
     onSpatialModeSelected: (String) -> Unit,
     onBandChanged: (Int, Int) -> Unit
 ) {
