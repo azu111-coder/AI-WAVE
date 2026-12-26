@@ -1,7 +1,11 @@
 package com.aiwave.app
 
 import android.media.audiofx.Equalizer
-import android.media.audiofx.Virtualizer
+import android.content.Context
+import android.media.AudioManager
+import android.media.AudioFormat as PlatformAudioFormat
+import android.media.Spatializer
+import android.os.Build
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -113,122 +117,123 @@ object AudioEqualizer {
  * availability and audible strength depend on the Android audio implementation.
  */
 object AudioSpatialSound {
-    private var virtualizer: Virtualizer? = null
-    private var attachedSessionId: Int = 0
+    @Volatile var isSupported: Boolean = false; private set
     @Volatile var isAvailable: Boolean = false; private set
-    @Volatile var engineName: String = "iWay Stereo DSP"; private set
-    @Volatile var diagnosticSummary: String = "Аудиосессия ещё не подключена."; private set
+    @Volatile var isEnabled: Boolean = false; private set
+    @Volatile var headTrackerAvailable: Boolean = false; private set
+    @Volatile var engineName: String = "Android Spatializer"; private set
+    @Volatile var diagnosticSummary: String = "Spatializer ещё не проверен."; private set
+    private var spatializer: Spatializer? = null
+    private var stateListener: Spatializer.OnSpatializerStateChangedListener? = null
 
-    fun attach(sessionId: Int) {
-        if (sessionId <= 0) { diagnosticSummary = "Нет активной аудиосессии."; return }
-        if (sessionId == attachedSessionId && isAvailable) return
-        release()
-        attachedSessionId = sessionId
+    fun initialize(context: Context) {
+        if (Build.VERSION.SDK_INT < 32) {
+            isSupported = false; isAvailable = false; isEnabled = false
+            diagnosticSummary = "Android Spatializer требует Android 12L (API 32) или новее."
+            return
+        }
+        if (spatializer != null) { refresh(); return }
         try {
-            virtualizer = Virtualizer(0, sessionId)
-            val effect = virtualizer!!
-            if (!effect.hasControl()) {
-                try { effect.release() } catch (_: Exception) { }
-                virtualizer = null
-                engineName = "iWay Stereo DSP"
-                diagnosticSummary = "Virtualizer создан, но управление не передано приложению. Используется DSP."
-            } else {
-                engineName = "Android Virtualizer"
-                diagnosticSummary = "Virtualizer создан; проверяем фактическую виртуализацию."
+            val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val instance = manager.spatializer
+            spatializer = instance
+            stateListener = object : Spatializer.OnSpatializerStateChangedListener {
+                override fun onSpatializerEnabledChanged(spatializer: Spatializer, enabled: Boolean) = refresh()
+                override fun onSpatializerAvailableChanged(spatializer: Spatializer, available: Boolean) = refresh()
             }
-            isAvailable = true
+            instance.addOnSpatializerStateChangedListener(context.mainExecutor, stateListener!!)
+            refresh()
         } catch (e: Exception) {
-            virtualizer = null
-            engineName = "iWay Stereo DSP"
-            diagnosticSummary = "Системный Virtualizer недоступен: " + e.javaClass.simpleName + ". Используется DSP."
-            isAvailable = true
+            spatializer = null
+            isSupported = false; isAvailable = false; isEnabled = false
+            diagnosticSummary = "Не удалось получить Android Spatializer: " + e.javaClass.simpleName
         }
     }
+
+    fun buildAudioAttributes(mode: String): AudioAttributes = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+        .setSpatializationBehavior(
+            if (mode == "SYSTEM") C.SPATIALIZATION_BEHAVIOR_AUTO
+            else C.SPATIALIZATION_BEHAVIOR_NEVER
+        )
+        .build()
 
     fun applyMode(mode: String): Boolean {
-        if (attachedSessionId <= 0) return false
-        val effect = virtualizer
-        if (effect == null) {
-            AudioSpatialDsp.setMode(mode)
-            engineName = "iWay Stereo DSP"
-            diagnosticSummary = if (mode == "OFF") "DSP выключен." else "DSP активен: стереорасширение включено."
-            isAvailable = true
-            return true
-        }
-        return try {
-            if (!effect.hasControl()) {
-                try { effect.release() } catch (_: Exception) { }
-                virtualizer = null
-                AudioSpatialDsp.setMode(mode)
-                engineName = "iWay Stereo DSP"
-                diagnosticSummary = "Нет управления системным эффектом; активирован DSP."
-                isAvailable = true
-                return true
+        AudioSpatialDsp.setMode(
+            when (mode) {
+                "STEREO_WIDE" -> "STEREO_WIDE"
+                "SYSTEM" -> if (Build.VERSION.SDK_INT < 32) "NATURAL" else "OFF"
+                else -> "OFF"
             }
-            val strength = when (mode) { "NATURAL" -> 250; "WIDE" -> 500; "SURROUND" -> 750; else -> 0 }
-            if (strength == 0) {
-                effect.enabled = false
-                AudioSpatialDsp.setMode("OFF")
-                engineName = "Android Virtualizer"
-                diagnosticSummary = "Системный Virtualizer выключен; DSP выключен."
-            } else if (effect.strengthSupported) {
-                effect.setStrength(strength.toShort())
-                effect.enabled = true
-                val activeMode = if (android.os.Build.VERSION.SDK_INT >= 21) effect.virtualizationMode else 0
-                if (activeMode == Virtualizer.VIRTUALIZATION_MODE_OFF) {
-                    effect.enabled = false
-                    AudioSpatialDsp.setMode(mode)
-                    engineName = "iWay Stereo DSP"
-                    diagnosticSummary = "Android сообщает MODE_OFF: системная виртуализация не действует на текущем выходе. Работает DSP."
-                } else {
-                    AudioSpatialDsp.setMode("OFF")
-                    engineName = when (activeMode) {
-                        Virtualizer.VIRTUALIZATION_MODE_BINAURAL -> "Android Virtualizer · BINAURAL"
-                        Virtualizer.VIRTUALIZATION_MODE_TRANSAURAL -> "Android Virtualizer · SPEAKER"
-                        else -> "Android Virtualizer · ACTIVE"
-                    }
-                    val actualStrength = runCatching { effect.roundedStrength.toInt() }.getOrNull()
-                    diagnosticSummary = "Системная виртуализация активна; mode=" + activeMode + ", strength=" + actualStrength + "/1000."
-                }
-            } else {
-                effect.enabled = false
-                AudioSpatialDsp.setMode(mode)
-                engineName = "iWay Stereo DSP"
-                diagnosticSummary = "Системный эффект не регулирует силу; работает DSP."
-            }
-            isAvailable = true
-            true
-        } catch (e: Exception) {
-            try { effect.release() } catch (_: Exception) { }
-            virtualizer = null
-            AudioSpatialDsp.setMode(mode)
-            engineName = "iWay Stereo DSP"
-            diagnosticSummary = "Ошибка системного эффекта: " + e.javaClass.simpleName + "; включён DSP."
-            isAvailable = true
-            true
-        }
+        )
+        refresh()
+        return true
     }
 
-    fun refreshDiagnostics() {
-        val effect = virtualizer ?: return
-        diagnosticSummary = try {
-            val control = effect.hasControl()
-            val enabled = effect.enabled
-            val adjustable = effect.strengthSupported
-            val strength = runCatching { effect.roundedStrength.toInt() }.getOrNull()
-            val mode = if (android.os.Build.VERSION.SDK_INT >= 21) effect.virtualizationMode else -1
-            "session=" + attachedSessionId + " · control=" + control + " · enabled=" + enabled + " · strength=" + strength + "/1000 · mode=" + mode + " · adjustable=" + adjustable
-        } catch (e: Exception) { "Ошибка проверки Virtualizer: " + e.javaClass.simpleName }
+    fun refresh() {
+        if (Build.VERSION.SDK_INT < 32) {
+            isSupported = false; isAvailable = false; isEnabled = false
+            engineName = "iWay DSP fallback"
+            diagnosticSummary = "Системный Spatializer недоступен на этой версии Android."
+            return
+        }
+        val sp = spatializer ?: run { isSupported = false; isAvailable = false; isEnabled = false; return }
+        try {
+            val level = sp.immersiveAudioLevel
+            isSupported = level != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE
+            isAvailable = sp.isAvailable
+            isEnabled = sp.isEnabled
+            headTrackerAvailable = if (Build.VERSION.SDK_INT >= 33) sp.isHeadTrackerAvailable else false
+            val channels = AudioPipelineDiagnostics.inputChannels
+            val sampleRate = AudioPipelineDiagnostics.sampleRate.takeIf { it > 0 } ?: 48000
+            val mask = when (channels) {
+                6 -> PlatformAudioFormat.CHANNEL_OUT_5POINT1
+                8 -> PlatformAudioFormat.CHANNEL_OUT_7POINT1_SURROUND
+                else -> null
+            }
+            val multichannelCompatible = if (mask != null) {
+                val attrs = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .setSpatializationBehavior(android.media.AudioAttributes.SPATIALIZATION_BEHAVIOR_AUTO)
+                    .build()
+                val format = PlatformAudioFormat.Builder()
+                    .setEncoding(PlatformAudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(mask)
+                    .build()
+                sp.canBeSpatialized(attrs, format)
+            } else false
+            engineName = "Android Spatializer"
+            val supportText = when (level) {
+                Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_MULTICHANNEL -> "multichannel"
+                Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_OTHER -> "limited"
+                else -> "none"
+            }
+            val streamText = when (channels) {
+                1 -> "текущий поток mono: не пространственный"
+                2 -> "текущий поток stereo: Android обычно не пространствует обычное стерео"
+                6, 8 -> "текущий поток ${channels}ch; canBeSpatialized=${multichannelCompatible}"
+                else -> "ожидание формата текущего трека"
+            }
+            diagnosticSummary = "support=${supportText} · enabled=${isEnabled} · routeAvailable=${isAvailable} · ${streamText} · headTracking=${headTrackerAvailable}"
+        } catch (e: Exception) {
+            diagnosticSummary = "Ошибка проверки Spatializer: " + e.javaClass.simpleName
+            isAvailable = false
+        }
     }
 
     fun release() {
-        try { virtualizer?.release() } catch (_: Exception) { }
-        virtualizer = null
-        attachedSessionId = 0
+        try {
+            val sp = spatializer
+            val listener = stateListener
+            if (sp != null && listener != null && Build.VERSION.SDK_INT >= 32) sp.removeOnSpatializerStateChangedListener(listener)
+        } catch (_: Exception) { }
+        spatializer = null; stateListener = null
+        isSupported = false; isAvailable = false; isEnabled = false; headTrackerAvailable = false
         AudioSpatialDsp.setMode("OFF")
-        engineName = "iWay Stereo DSP"
-        diagnosticSummary = "Аудиосессия отключена."
-        isAvailable = false
+        diagnosticSummary = "Spatializer отключён."
     }
 }
 @UnstableApi
@@ -267,13 +272,13 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
+        AudioSpatialSound.initialize(this)
         AudioSessionBridge.sessionId = player.audioSessionId
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 AudioSessionBridge.sessionId = audioSessionId
                 if (audioSessionId > 0) {
                     AudioEqualizer.attach(audioSessionId)
-                    AudioSpatialSound.attach(audioSessionId)
                 }
             }
         })
@@ -282,7 +287,6 @@ class PlaybackService : MediaSessionService() {
             val sessionId = player.audioSessionId
             if (sessionId > 0) {
                 AudioEqualizer.attach(sessionId)
-                AudioSpatialSound.attach(sessionId)
             }
         } catch (_: Exception) {
             // Playback continues even when the device has no compatible equalizer.
