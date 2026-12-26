@@ -113,32 +113,34 @@ object AudioEqualizer {
  * availability and audible strength depend on the Android audio implementation.
  */
 object AudioSpatialSound {
-
     private var virtualizer: Virtualizer? = null
     private var attachedSessionId: Int = 0
-
-    @Volatile
-    var isAvailable: Boolean = false
-        private set
-
-    @Volatile
-    var engineName: String = "iWay Stereo DSP"
-        private set
+    @Volatile var isAvailable: Boolean = false; private set
+    @Volatile var engineName: String = "iWay Stereo DSP"; private set
+    @Volatile var diagnosticSummary: String = "Аудиосессия ещё не подключена."; private set
 
     fun attach(sessionId: Int) {
-        if (sessionId <= 0) return
+        if (sessionId <= 0) { diagnosticSummary = "Нет активной аудиосессии."; return }
         if (sessionId == attachedSessionId && isAvailable) return
-
         release()
         attachedSessionId = sessionId
         try {
             virtualizer = Virtualizer(0, sessionId)
-            engineName = "Android Virtualizer"
+            val effect = virtualizer!!
+            if (!effect.hasControl()) {
+                try { effect.release() } catch (_: Exception) { }
+                virtualizer = null
+                engineName = "iWay Stereo DSP"
+                diagnosticSummary = "Virtualizer создан, но управление не передано приложению. Используется DSP."
+            } else {
+                engineName = "Android Virtualizer"
+                diagnosticSummary = "Virtualizer создан; проверяем фактическую виртуализацию."
+            }
             isAvailable = true
-        } catch (_: Exception) {
-            // Keep the feature available through the in-player stereo-width DSP.
+        } catch (e: Exception) {
             virtualizer = null
             engineName = "iWay Stereo DSP"
+            diagnosticSummary = "Системный Virtualizer недоступен: " + e.javaClass.simpleName + ". Используется DSP."
             isAvailable = true
         }
     }
@@ -149,57 +151,86 @@ object AudioSpatialSound {
         if (effect == null) {
             AudioSpatialDsp.setMode(mode)
             engineName = "iWay Stereo DSP"
+            diagnosticSummary = if (mode == "OFF") "DSP выключен." else "DSP активен: стереорасширение включено."
             isAvailable = true
             return true
         }
         return try {
-            val strength = when (mode) {
-                "NATURAL" -> 250
-                "WIDE" -> 500
-                "SURROUND" -> 750
-                else -> 0
+            if (!effect.hasControl()) {
+                try { effect.release() } catch (_: Exception) { }
+                virtualizer = null
+                AudioSpatialDsp.setMode(mode)
+                engineName = "iWay Stereo DSP"
+                diagnosticSummary = "Нет управления системным эффектом; активирован DSP."
+                isAvailable = true
+                return true
             }
+            val strength = when (mode) { "NATURAL" -> 250; "WIDE" -> 500; "SURROUND" -> 750; else -> 0 }
             if (strength == 0) {
                 effect.enabled = false
                 AudioSpatialDsp.setMode("OFF")
                 engineName = "Android Virtualizer"
+                diagnosticSummary = "Системный Virtualizer выключен; DSP выключен."
             } else if (effect.strengthSupported) {
                 effect.setStrength(strength.toShort())
                 effect.enabled = true
-                AudioSpatialDsp.setMode("OFF")
-                engineName = "Android Virtualizer"
+                val activeMode = if (android.os.Build.VERSION.SDK_INT >= 21) effect.virtualizationMode else 0
+                if (activeMode == Virtualizer.VIRTUALIZATION_MODE_OFF) {
+                    effect.enabled = false
+                    AudioSpatialDsp.setMode(mode)
+                    engineName = "iWay Stereo DSP"
+                    diagnosticSummary = "Android сообщает MODE_OFF: системная виртуализация не действует на текущем выходе. Работает DSP."
+                } else {
+                    AudioSpatialDsp.setMode("OFF")
+                    engineName = when (activeMode) {
+                        Virtualizer.VIRTUALIZATION_MODE_BINAURAL -> "Android Virtualizer · BINAURAL"
+                        Virtualizer.VIRTUALIZATION_MODE_TRANSAURAL -> "Android Virtualizer · SPEAKER"
+                        else -> "Android Virtualizer · ACTIVE"
+                    }
+                    val actualStrength = runCatching { effect.roundedStrength.toInt() }.getOrNull()
+                    diagnosticSummary = "Системная виртуализация активна; mode=" + activeMode + ", strength=" + actualStrength + "/1000."
+                }
             } else {
-                // Some device effects expose only one fixed strength. Use the
-                // in-player DSP instead so the selected profiles remain distinct.
                 effect.enabled = false
                 AudioSpatialDsp.setMode(mode)
                 engineName = "iWay Stereo DSP"
+                diagnosticSummary = "Системный эффект не регулирует силу; работает DSP."
             }
             isAvailable = true
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             try { effect.release() } catch (_: Exception) { }
             virtualizer = null
             AudioSpatialDsp.setMode(mode)
             engineName = "iWay Stereo DSP"
+            diagnosticSummary = "Ошибка системного эффекта: " + e.javaClass.simpleName + "; включён DSP."
             isAvailable = true
             true
         }
     }
 
+    fun refreshDiagnostics() {
+        val effect = virtualizer ?: return
+        diagnosticSummary = try {
+            val control = effect.hasControl()
+            val enabled = effect.enabled
+            val adjustable = effect.strengthSupported
+            val strength = runCatching { effect.roundedStrength.toInt() }.getOrNull()
+            val mode = if (android.os.Build.VERSION.SDK_INT >= 21) effect.virtualizationMode else -1
+            "session=" + attachedSessionId + " · control=" + control + " · enabled=" + enabled + " · strength=" + strength + "/1000 · mode=" + mode + " · adjustable=" + adjustable
+        } catch (e: Exception) { "Ошибка проверки Virtualizer: " + e.javaClass.simpleName }
+    }
+
     fun release() {
-        try {
-            virtualizer?.release()
-        } catch (_: Exception) {
-        }
+        try { virtualizer?.release() } catch (_: Exception) { }
         virtualizer = null
         attachedSessionId = 0
         AudioSpatialDsp.setMode("OFF")
         engineName = "iWay Stereo DSP"
+        diagnosticSummary = "Аудиосессия отключена."
         isAvailable = false
     }
 }
-
 @UnstableApi
 class PlaybackService : MediaSessionService() {
 
