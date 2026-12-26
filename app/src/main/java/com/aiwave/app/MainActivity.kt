@@ -1596,7 +1596,7 @@ fun PresetsScreen(
         Text(
             when {
                 spatialMode == "OFF" -> "Исходное стереозвучание без виртуализации."
-                spatialAvailable -> "Эффект подключён к аудиосессии плеера. Результат зависит от аудиосистемы телефона."
+                spatialAvailable -> "${AudioSpatialSound.engineName}: эффект подключён к аудиосессии плеера."
                 else -> "Совместимый системный виртуализатор не обнаружен."
             },
             color = MidGray,
