@@ -754,6 +754,7 @@ fun iWayApp(incomingUri: Uri?) {
                         onPresetSelected = { applyEqualizerPreset(it) },
                          spatialMode = selectedSpatialMode,
                          spatialAvailable = spatialAvailable,
+                         spatialDiagnostics = spatialDiagnostics,
                          onSpatialModeSelected = { updateSpatialMode(it) },
                         onEqualizerBandChanged = { index, level -> updateEqualizerBand(index, level) },
                         onTabSelected = { selectedTab = it },
