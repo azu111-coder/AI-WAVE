@@ -167,6 +167,14 @@ object AudioSpatialSound {
     }
 
     fun refresh() {
+        val channelsNow = AudioPipelineDiagnostics.inputChannels
+        AudioSpatialDsp.setMode(
+            when (selectedMode) {
+                "STEREO_WIDE" -> "STEREO_WIDE"
+                "SYSTEM" -> if (channelsNow in 0..2) "NATURAL" else "OFF"
+                else -> "OFF"
+            }
+        )
         if (Build.VERSION.SDK_INT < 32) {
             isSupported = false; isAvailable = false; isEnabled = false
             engineName = "iWay DSP fallback"
@@ -182,15 +190,6 @@ object AudioSpatialSound {
             headTrackerAvailable = if (Build.VERSION.SDK_INT >= 33) sp.isHeadTrackerAvailable else false
             val channels = AudioPipelineDiagnostics.inputChannels
             val sampleRate = AudioPipelineDiagnostics.sampleRate.takeIf { it > 0 } ?: 48000
-            // Native Spatializer handles eligible multichannel streams. For ordinary
-            // stereo files, use a restrained iWay stereo-width fallback instead.
-            AudioSpatialDsp.setMode(
-                when (selectedMode) {
-                    "STEREO_WIDE" -> "STEREO_WIDE"
-                    "SYSTEM" -> if (channels in 1..2 || channels == 0) "NATURAL" else "OFF"
-                    else -> "OFF"
-                }
-            )
             val mask = when (channels) {
                 6 -> PlatformAudioFormat.CHANNEL_OUT_5POINT1
                 8 -> PlatformAudioFormat.CHANNEL_OUT_7POINT1_SURROUND
@@ -271,6 +270,7 @@ class PlaybackService : MediaSessionService() {
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_AUTO)
                     .build(),
                 true
             )
