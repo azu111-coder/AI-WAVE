@@ -1,6 +1,7 @@
 package com.aiwave.app
 
 import android.media.audiofx.Equalizer
+import android.media.audiofx.Virtualizer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -106,6 +107,70 @@ object AudioEqualizer {
     }
 }
 
+
+/**
+ * Session-bound stereo virtualizer. This is a best-effort device audio effect:
+ * availability and audible strength depend on the Android audio implementation.
+ */
+object AudioSpatialSound {
+
+    private var virtualizer: Virtualizer? = null
+    private var attachedSessionId: Int = 0
+
+    @Volatile
+    var isAvailable: Boolean = false
+        private set
+
+    fun attach(sessionId: Int) {
+        if (sessionId <= 0) return
+        if (sessionId == attachedSessionId && virtualizer != null) return
+
+        release()
+        try {
+            virtualizer = Virtualizer(0, sessionId)
+            attachedSessionId = sessionId
+            isAvailable = true
+        } catch (_: Exception) {
+            virtualizer = null
+            attachedSessionId = 0
+            isAvailable = false
+        }
+    }
+
+    fun applyMode(mode: String): Boolean {
+        val effect = virtualizer ?: return false
+        return try {
+            val strength = when (mode) {
+                "NATURAL" -> 250
+                "WIDE" -> 500
+                "SURROUND" -> 750
+                else -> 0
+            }
+            if (strength == 0) {
+                effect.enabled = false
+            } else {
+                if (effect.strengthSupported) {
+                    effect.setStrength(strength.toShort())
+                }
+                effect.enabled = true
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun release() {
+        try {
+            virtualizer?.release()
+        } catch (_: Exception) {
+        }
+        virtualizer = null
+        attachedSessionId = 0
+        isAvailable = false
+    }
+}
+
 @UnstableApi
 class PlaybackService : MediaSessionService() {
 
@@ -146,13 +211,19 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 AudioSessionBridge.sessionId = audioSessionId
-                if (audioSessionId > 0) AudioEqualizer.attach(audioSessionId)
+                if (audioSessionId > 0) {
+                    AudioEqualizer.attach(audioSessionId)
+                    AudioSpatialSound.attach(audioSessionId)
+                }
             }
         })
 
         try {
             val sessionId = player.audioSessionId
-            if (sessionId > 0) AudioEqualizer.attach(sessionId)
+            if (sessionId > 0) {
+                AudioEqualizer.attach(sessionId)
+                AudioSpatialSound.attach(sessionId)
+            }
         } catch (_: Exception) {
             // Playback continues even when the device has no compatible equalizer.
         }
@@ -165,6 +236,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         mediaSession?.let { session ->
             AudioEqualizer.release()
+            AudioSpatialSound.release()
             AudioSessionBridge.sessionId = 0
             session.player.release()
             session.release()
