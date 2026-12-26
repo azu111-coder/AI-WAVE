@@ -165,8 +165,18 @@ fun iWayApp(incomingUri: Uri?) {
     }
     var audioSessionId by remember { mutableIntStateOf(0) }
     var selectedPreset by remember { mutableStateOf(context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE).getString("eq_preset", "NORMAL") ?: "NORMAL") }
-    var selectedSpatialMode by remember { mutableStateOf(context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE).getString("spatial_mode", "OFF") ?: "OFF") }
-    var spatialAvailable by remember { mutableStateOf(AudioSpatialSound.isAvailable) }
+    var selectedSpatialMode by remember {
+        mutableStateOf(
+            when (context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE)
+                .getString("spatial_mode", "SYSTEM") ?: "SYSTEM") {
+                "OFF" -> "OFF"
+                "STEREO_WIDE" -> "STEREO_WIDE"
+                else -> "SYSTEM"
+            }
+        )
+    }
+    var spatialAvailable by remember { mutableStateOf(AudioSpatialSound.isSupported && AudioSpatialSound.isEnabled && AudioSpatialSound.isAvailable) }
+    var spatialDiagnostics by remember { mutableStateOf(AudioSpatialSound.diagnosticSummary) }
     val scope = rememberCoroutineScope()
     val playerPrefs = remember { context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE) }
     var cloudSourceEnabled by remember { mutableStateOf(playerPrefs.getBoolean("library_cloud_source", false)) }
@@ -524,19 +534,22 @@ fun iWayApp(incomingUri: Uri?) {
         }
     }
 
-    LaunchedEffect(audioSessionId, controller) {
+    LaunchedEffect(audioSessionId) {
         if (audioSessionId > 0) {
             AudioEqualizer.applyPreset(selectedPreset)
-            AudioSpatialSound.attach(audioSessionId)
-            val applied = AudioSpatialSound.applyMode(selectedSpatialMode)
-            spatialAvailable = AudioSpatialSound.isAvailable
-            if (selectedSpatialMode != "OFF" && !applied) {
-                selectedSpatialMode = "OFF"
-                playerPrefs.edit().putString("spatial_mode", "OFF").apply()
-                Toast.makeText(context, "Пространственный эффект недоступен на этом устройстве", Toast.LENGTH_LONG).show()
-            }
             equalizerBands = AudioEqualizer.bands()
         }
+    }
+
+    LaunchedEffect(controller, selectedSpatialMode) {
+        val player = controller ?: return@LaunchedEffect
+        runCatching {
+            player.setAudioAttributes(AudioSpatialSound.buildAudioAttributes(selectedSpatialMode), true)
+        }
+        AudioSpatialSound.applyMode(selectedSpatialMode)
+        AudioSpatialSound.refresh()
+        spatialAvailable = AudioSpatialSound.isSupported && AudioSpatialSound.isEnabled && AudioSpatialSound.isAvailable
+        spatialDiagnostics = AudioSpatialSound.diagnosticSummary
     }
 
     LaunchedEffect(controller) {
@@ -574,6 +587,9 @@ fun iWayApp(incomingUri: Uri?) {
                 audioSessionId = currentSession
                 equalizerBands = AudioEqualizer.bands()
             }
+            AudioSpatialSound.refresh()
+            spatialAvailable = AudioSpatialSound.isSupported && AudioSpatialSound.isEnabled && AudioSpatialSound.isAvailable
+            spatialDiagnostics = AudioSpatialSound.diagnosticSummary
 
             delay(500)
         }
@@ -650,17 +666,13 @@ fun iWayApp(incomingUri: Uri?) {
     fun updateSpatialMode(mode: String) {
         selectedSpatialMode = mode
         playerPrefs.edit().putString("spatial_mode", mode).apply()
-        if (audioSessionId > 0) {
-            AudioSpatialSound.attach(audioSessionId)
-            val applied = AudioSpatialSound.applyMode(mode)
-            spatialAvailable = AudioSpatialSound.isAvailable
-            if (mode != "OFF" && !applied) {
-                selectedSpatialMode = "OFF"
-                playerPrefs.edit().putString("spatial_mode", "OFF").apply()
-                AudioSpatialSound.applyMode("OFF")
-                Toast.makeText(context, "На устройстве нет совместимого виртуализатора", Toast.LENGTH_LONG).show()
-            }
+        AudioSpatialSound.applyMode(mode)
+        runCatching {
+            controller?.setAudioAttributes(AudioSpatialSound.buildAudioAttributes(mode), true)
         }
+        AudioSpatialSound.refresh()
+        spatialAvailable = AudioSpatialSound.isSupported && AudioSpatialSound.isEnabled && AudioSpatialSound.isAvailable
+        spatialDiagnostics = AudioSpatialSound.diagnosticSummary
     }
 
     fun togglePlayback() {
@@ -813,6 +825,7 @@ fun MainNavigation(
     onPresetSelected: (String) -> Unit,
     spatialMode: String,
     spatialAvailable: Boolean,
+    spatialDiagnostics: String,
     onSpatialModeSelected: (String) -> Unit,
     onEqualizerBandChanged: (Int, Int) -> Unit,
     onTabSelected: (AppTab) -> Unit,
@@ -875,6 +888,7 @@ fun MainNavigation(
                     onPresetSelected = onPresetSelected,
                     spatialMode = spatialMode,
                     spatialAvailable = spatialAvailable,
+                    spatialDiagnostics = spatialDiagnostics,
                     onSpatialModeSelected = onSpatialModeSelected,
                     onBandChanged = onEqualizerBandChanged
                 )
@@ -1464,9 +1478,8 @@ fun PresetsScreen(
     var spatialMenuExpanded by rememberSaveable { mutableStateOf(false) }
     val spatialModes = listOf(
         "OFF" to "ВЫКЛЮЧЕНО",
-        "NATURAL" to "ЕСТЕСТВЕННО",
-        "WIDE" to "ШИРОКАЯ СЦЕНА",
-        "SURROUND" to "3D SURROUND"
+        "SYSTEM" to "ANDROID SPATIALIZER · AUTO",
+        "STEREO_WIDE" to "iWAY STEREO WIDE"
     )
     val spatialLabel = spatialModes.firstOrNull { it.first == spatialMode }?.second ?: "ВЫКЛЮЧЕНО"
     val presets = listOf("NORMAL", "BASS BOOST", "ROCK", "POP", "JAZZ", "CLASSICAL", "ELECTRONIC", "VOCAL", "TREBLE BOOST")
@@ -1594,12 +1607,12 @@ fun PresetsScreen(
         }
         Spacer(Modifier.height(5.dp))
         Text(
-            when {
-                spatialMode == "OFF" -> "Исходное стереозвучание без виртуализации."
-                spatialAvailable -> "${AudioSpatialSound.engineName}: ${AudioSpatialSound.diagnosticSummary}"
-                else -> "Совместимый системный виртуализатор не обнаружен."
+            when (spatialMode) {
+                "OFF" -> "Системная пространственная обработка и стереорасширение выключены для iWay."
+                "STEREO_WIDE" -> "iWay DSP расширяет обычное стерео. Это не системный 3D Spatializer."
+                else -> spatialDiagnostics
             },
-            color = MidGray,
+            color = if (spatialMode == "SYSTEM" && spatialAvailable) Green else MidGray,
             fontSize = 9.sp
         )
         Spacer(Modifier.height(3.dp))
