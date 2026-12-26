@@ -164,6 +164,11 @@ fun iWayApp(incomingUri: Uri?) {
     var selectedPreset by remember { mutableStateOf(context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE).getString("eq_preset", "NORMAL") ?: "NORMAL") }
     val scope = rememberCoroutineScope()
     val playerPrefs = remember { context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE) }
+    var cloudSourceEnabled by remember { mutableStateOf(playerPrefs.getBoolean("library_cloud_source", false)) }
+    fun setCloudSourceEnabled(enabled: Boolean) {
+        cloudSourceEnabled = enabled
+        playerPrefs.edit().putBoolean("library_cloud_source", enabled).apply()
+    }
     // One persistent custom vinyl sleeve for the whole player, independent of the current track.
     var vinylArtworkUri by remember {
         mutableStateOf(playerPrefs.getString("vinyl_artwork_global", null))
@@ -709,6 +714,8 @@ fun iWayApp(incomingUri: Uri?) {
                         onTabSelected = { selectedTab = it },
                         tracks = tracks,
                         favoriteTracks = (tracks + remoteTracks).filter { it.uri.toString() in favoriteUris },
+                        cloudSourceEnabled = cloudSourceEnabled,
+                        onCloudSourceChanged = { setCloudSourceEnabled(it) },
                         uploadingTrackUri = uploadingTrackUri,
                         onUploadTrack = { uploadTrack(it) },
                         remoteTracks = remoteTracks,
@@ -775,6 +782,8 @@ fun MainNavigation(
     onTabSelected: (AppTab) -> Unit,
     tracks: List<Track>,
     favoriteTracks: List<Track>,
+    cloudSourceEnabled: Boolean,
+    onCloudSourceChanged: (Boolean) -> Unit,
     uploadingTrackUri: String?,
     onUploadTrack: (Track) -> Unit,
     remoteTracks: List<Track>,
@@ -808,7 +817,8 @@ fun MainNavigation(
                 )
 
                 AppTab.SEARCH, AppTab.LIBRARY -> LibraryScreen(
-                    tracks, favoriteTracks, uploadingTrackUri, onUploadTrack,
+                    tracks, favoriteTracks, cloudSourceEnabled, onCloudSourceChanged,
+                    uploadingTrackUri, onUploadTrack,
                     remoteTracks, remoteLoading, remoteError, downloadingCloudUri,
                     onRefreshRemote, onDownloadCloudTrack,
                     onDeleteTracks, selectedTrack, onPlayTrack, onAddTrack
@@ -1200,6 +1210,8 @@ private fun StudioScreen(
 fun LibraryScreen(
     tracks: List<Track>,
     favoriteTracks: List<Track>,
+    cloudSourceEnabled: Boolean,
+    onCloudSourceChanged: (Boolean) -> Unit,
     uploadingTrackUri: String?,
     onUploadTrack: (Track) -> Unit,
     remoteTracks: List<Track>,
@@ -1219,7 +1231,10 @@ fun LibraryScreen(
     var query by rememberSaveable { mutableStateOf("") }
     val design = LocalPlayerDesign.current
     val filteredTracks = tracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) }
-    val filteredFavorites = favoriteTracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) }
+    val filteredFavorites = favoriteTracks.filter { track ->
+        val isCloudTrack = remoteTracks.any { it.uri == track.uri }
+        isCloudTrack == cloudSourceEnabled && (track.title.contains(query, true) || track.artist.contains(query, true))
+    }
     val filteredRemoteTracks = remoteTracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) }
     Column(
         modifier = Modifier
@@ -1256,15 +1271,38 @@ fun LibraryScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(design.panel).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("ИСТОЧНИК МУЗЫКИ", color = White, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                Text(if (cloudSourceEnabled) "iWAY CLOUD" else "ПАМЯТЬ ТЕЛЕФОНА", color = design.accent, fontSize = 9.sp)
+            }
+            Text("ТЕЛЕФОН", color = if (!cloudSourceEnabled) design.accent else MidGray, fontSize = 8.sp)
+            Switch(
+                checked = cloudSourceEnabled,
+                onCheckedChange = onCloudSourceChanged,
+                colors = SwitchDefaults.colors(checkedThumbColor = Black, checkedTrackColor = design.accent, uncheckedThumbColor = White, uncheckedTrackColor = BorderGray)
+            )
+            Text("ОБЛАКО", color = if (cloudSourceEnabled) design.accent else MidGray, fontSize = 8.sp)
+        }
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (selectionMode) "ВЫБРАНО: ${selectedUris.size}" else "Треков на телефоне: ${tracks.size}", color = design.accent, fontSize = 10.sp, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
-            if (selectionMode) {
+            Text(
+                if (selectionMode && !cloudSourceEnabled) "ВЫБРАНО: ${selectedUris.size}"
+                else if (cloudSourceEnabled) "ТРЕКОВ В ОБЛАКЕ: ${remoteTracks.size}"
+                else "ТРЕКОВ НА ТЕЛЕФОНЕ: ${tracks.size}",
+                color = design.accent, fontSize = 10.sp, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f)
+            )
+            if (selectionMode && !cloudSourceEnabled) {
                 TextButton(onClick = { selectedUris.clear(); selectionMode = false }) { Text("ОТМЕНА", color = MidGray, fontSize = 9.sp) }
                 TextButton(onClick = { showDeleteConfirmation = true }, enabled = selectedUris.isNotEmpty()) { Text("УДАЛИТЬ", color = Color(0xFFFF7777), fontSize = 10.sp) }
             }
         }
         LazyColumn(modifier = Modifier.weight(1f)) {
-            if (favoriteTracks.isNotEmpty()) {
+            if (filteredFavorites.isNotEmpty()) {
                 item {
                     Text("★ ИЗБРАННОЕ", color = Green, fontSize = 11.sp, letterSpacing = 2.sp)
                     Spacer(Modifier.height(6.dp))
@@ -1274,10 +1312,11 @@ fun LibraryScreen(
                 }
                 item { Spacer(Modifier.height(14.dp)); Text("МОЯ МУЗЫКА", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp) }
             }
-            if (query.isNotBlank() && filteredFavorites.isEmpty() && filteredTracks.isEmpty() && filteredRemoteTracks.isEmpty()) {
+            if (query.isNotBlank() && filteredFavorites.isEmpty() &&
+                (if (cloudSourceEnabled) filteredRemoteTracks.isEmpty() else filteredTracks.isEmpty())) {
                 item { Text("НИЧЕГО НЕ НАЙДЕНО", color = MidGray, fontSize = 11.sp, modifier = Modifier.padding(vertical = 18.dp)) }
             }
-            itemsIndexed(filteredTracks) { index, track ->
+            if (!cloudSourceEnabled) itemsIndexed(filteredTracks) { index, track ->
                 val isMarked = track.uri.toString() in selectedUris
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (selectionMode) {
@@ -1305,7 +1344,7 @@ fun LibraryScreen(
                     }
                 }
             }
-            item {
+            if (cloudSourceEnabled) item {
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -1322,7 +1361,7 @@ fun LibraryScreen(
                     Text("В облаке пока нет аудиофайлов", color = MidGray, fontSize = 11.sp)
                 }
             }
-            itemsIndexed(filteredRemoteTracks) { index, track ->
+            if (cloudSourceEnabled) itemsIndexed(filteredRemoteTracks) { index, track ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         TrackRow(track, index + 1, selectedTrack?.uri == track.uri, onClick = { onPlayTrack(track) })
@@ -1363,7 +1402,7 @@ fun LibraryScreen(
                 dismissButton = { TextButton(onClick = { showDeleteConfirmation = false }) { Text("ОТМЕНА", color = White) } }
             )
         }
-        Button(
+        if (!cloudSourceEnabled) Button(
             onClick = onAddTrack,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = White, contentColor = Black),
