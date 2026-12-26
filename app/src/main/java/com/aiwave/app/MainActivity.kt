@@ -577,9 +577,9 @@ fun iWayApp(incomingUri: Uri?) {
 
         val mimeType = when (track.uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()) {
             "mp3" -> "audio/mpeg"
-            "m4a" -> "audio/mp4"
+            "m4a", "m4b" -> "audio/mp4"
             "aac" -> "audio/aac"
-            "ogg", "opus" -> "audio/ogg"
+            "ogg", "oga", "opus" -> "audio/ogg"
             "wav" -> "audio/wav"
             "flac" -> "audio/flac"
             else -> null
@@ -1735,6 +1735,7 @@ fun FullPlayerScreen(
     val design = LocalPlayerDesign.current
     val context = LocalContext.current
     var embeddedArtwork by remember(track.uri) { mutableStateOf<Bitmap?>(null) }
+    var audioInfo by remember(track.uri) { mutableStateOf<AudioFormatInfo?>(null) }
     LaunchedEffect(track.uri) {
         embeddedArtwork = withContext(Dispatchers.IO) {
             val retriever = MediaMetadataRetriever()
@@ -1751,7 +1752,11 @@ fun FullPlayerScreen(
                 try { retriever.release() } catch (_: Exception) { }
             }
         }
+        audioInfo = withContext(Dispatchers.IO) {
+            AudioFormatInspector.read(context, track.uri)
+        }
     }
+    var showAudioInfo by remember(track.uri) { mutableStateOf(false) }
     val iconTint = design.accent.copy(alpha = design.iconAlpha)
     val mutedTint = design.accent.copy(alpha = design.iconAlpha * 0.62f)
     val progress = if (duration > 0L) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
@@ -1939,15 +1944,21 @@ fun FullPlayerScreen(
                 modifier = Modifier
                     .clip(RoundedCornerShape(7.dp))
                     .background(design.panel.copy(alpha = design.buttonAlpha))
+                    .clickable { showAudioInfo = !showAudioInfo }
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Text(
-                    track.uri.lastPathSegment?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.isNotBlank() } ?: "AUDIO",
+                    (audioInfo?.format ?: track.uri.lastPathSegment?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.isNotBlank() } ?: "AUDIO") +
+                        if (audioInfo?.lossless == true) " • LOSSLESS" else "",
                     color = mutedTint,
                     fontSize = 9.sp,
                     letterSpacing = 1.sp
                 )
             }
+        }
+
+        if (showAudioInfo && audioInfo != null) {
+            AudioInfoPanel(info = audioInfo!!, accent = iconTint, muted = mutedTint, panel = design.panel)
         }
 
         Spacer(Modifier.height(7.dp))
