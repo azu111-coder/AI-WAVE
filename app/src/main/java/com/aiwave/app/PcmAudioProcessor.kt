@@ -34,8 +34,8 @@ object AudioPipelineDiagnostics {
     }
 }
 /**
- * Lightweight stereo-width fallback used only when Android has no session virtualizer.
- * This widens the mid/side field; it is not HRTF or head-tracked 3D audio.
+ * Optional stereo-width effect for ordinary two-channel music. Native Android
+ * Spatializer is reserved for multichannel streams and is never duplicated here.
  */
 object AudioSpatialDsp {
     @Volatile
@@ -45,7 +45,7 @@ object AudioSpatialDsp {
     fun setMode(mode: String) {
         widthFactor = when (mode) {
             "NATURAL" -> 1.08f
-            "WIDE" -> 1.20f
+            "WIDE", "STEREO_WIDE" -> 1.20f
             "SURROUND" -> 1.35f
             else -> 1f
         }
@@ -87,7 +87,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
-        if (inputAudioFormat.channelCount !in 1..2 ||
+        if (inputAudioFormat.channelCount !in 1..8 ||
             (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
              inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT)
         ) {
@@ -99,8 +99,15 @@ class PcmAudioProcessor : BaseAudioProcessor() {
         AudioPipelineDiagnostics.sampleRate = inputAudioFormat.sampleRate
         AudioPipelineDiagnostics.inputChannels = inputAudioFormat.channelCount
         AudioPipelineDiagnostics.inputEncoding = inputAudioFormat.encoding
-        startAnalysisWorker()
 
+        // Preserve multichannel PCM bit-for-bit so Android's native Spatializer can
+        // receive 5.1/7.1 audio. The visual analyzer taps front L/R without downmixing.
+        if (inputAudioFormat.channelCount > 2) {
+            stopAnalysisWorker()
+            return inputAudioFormat
+        }
+
+        startAnalysisWorker()
         return AudioFormat(inputAudioFormat.sampleRate, 2, C.ENCODING_PCM_16BIT)
     }
 
@@ -168,8 +175,35 @@ class PcmAudioProcessor : BaseAudioProcessor() {
         val frameCount = inputBuffer.remaining() / bytesPerInputFrame
         if (frameCount <= 0) return
         AudioPipelineDiagnostics.processedFrames += frameCount
-        val spatialWidth = AudioSpatialDsp.widthFactor
 
+        if (inputChannels > 2) {
+            val input = inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+            val start = input.position()
+            val output = replaceOutputBuffer(inputBuffer.remaining())
+            output.put(inputBuffer)
+            output.flip()
+
+            // Analyze the front-left/front-right pair while passing every channel
+            // through unchanged to Android's multichannel spatialization pipeline.
+            val analysisInput = input
+            for (frame in 0 until frameCount) {
+                val offset = start + frame * bytesPerInputFrame
+                val left = readSample(analysisInput, offset)
+                val right = readSample(analysisInput, offset + bytesPerSample)
+                val mono = (left + right) * 0.5f
+                sampleRing[writeIndex] = mono
+                writeIndex = (writeIndex + 1) % FFT_SIZE
+                samplesSeen++
+                samplesSinceFrame++
+                if (samplesSeen >= FFT_SIZE && samplesSinceFrame >= HOP_SIZE) {
+                    samplesSinceFrame = 0
+                    enqueueLatestAnalysisFrame()
+                }
+            }
+            return
+        }
+
+        val spatialWidth = AudioSpatialDsp.widthFactor
         val input = inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         val start = input.position()
         val output = replaceOutputBuffer(frameCount * 4).order(ByteOrder.LITTLE_ENDIAN)
