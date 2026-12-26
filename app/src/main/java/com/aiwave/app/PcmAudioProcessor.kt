@@ -21,6 +21,25 @@ import kotlin.math.sqrt
  * The sink receives stereo PCM16. Mono and float decoder output are converted safely.
  * Analysis is best-effort and must never interrupt playback.
  */
+/**
+ * Lightweight stereo-width fallback used only when Android has no session virtualizer.
+ * This widens the mid/side field; it is not HRTF or head-tracked 3D audio.
+ */
+object AudioSpatialDsp {
+    @Volatile
+    var widthFactor: Float = 1f
+        private set
+
+    fun setMode(mode: String) {
+        widthFactor = when (mode) {
+            "NATURAL" -> 1.08f
+            "WIDE" -> 1.20f
+            "SURROUND" -> 1.35f
+            else -> 1f
+        }
+    }
+}
+
 @androidx.media3.common.util.UnstableApi
 class PcmAudioProcessor : BaseAudioProcessor() {
 
@@ -133,6 +152,7 @@ class PcmAudioProcessor : BaseAudioProcessor() {
         val bytesPerInputFrame = bytesPerSample * inputChannels
         val frameCount = inputBuffer.remaining() / bytesPerInputFrame
         if (frameCount <= 0) return
+        val spatialWidth = AudioSpatialDsp.widthFactor
 
         val input = inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         val start = input.position()
@@ -153,8 +173,15 @@ class PcmAudioProcessor : BaseAudioProcessor() {
                 right = readSample(input, offset + bytesPerSample)
             }
 
-            output.putShort(toPcm16(left))
-            output.putShort(toPcm16(right))
+            if (inputChannels == 2 && spatialWidth != 1f) {
+                val mid = (left + right) * 0.5f
+                val side = (left - right) * 0.5f * spatialWidth
+                output.putShort(toPcm16(mid + side))
+                output.putShort(toPcm16(mid - side))
+            } else {
+                output.putShort(toPcm16(left))
+                output.putShort(toPcm16(right))
+            }
 
             val mono = if (inputChannels == 1) left else (left + right) * 0.5f
             sampleRing[writeIndex] = mono
