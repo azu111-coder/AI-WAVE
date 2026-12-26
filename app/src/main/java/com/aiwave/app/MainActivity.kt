@@ -165,6 +165,8 @@ fun iWayApp(incomingUri: Uri?) {
     }
     var audioSessionId by remember { mutableIntStateOf(0) }
     var selectedPreset by remember { mutableStateOf(context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE).getString("eq_preset", "NORMAL") ?: "NORMAL") }
+    var selectedSpatialMode by remember { mutableStateOf(context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE).getString("spatial_mode", "OFF") ?: "OFF") }
+    var spatialAvailable by remember { mutableStateOf(AudioSpatialSound.isAvailable) }
     val scope = rememberCoroutineScope()
     val playerPrefs = remember { context.getSharedPreferences("iway_player_prefs", android.content.Context.MODE_PRIVATE) }
     var cloudSourceEnabled by remember { mutableStateOf(playerPrefs.getBoolean("library_cloud_source", false)) }
@@ -525,6 +527,14 @@ fun iWayApp(incomingUri: Uri?) {
     LaunchedEffect(audioSessionId, controller) {
         if (audioSessionId > 0) {
             AudioEqualizer.applyPreset(selectedPreset)
+            AudioSpatialSound.attach(audioSessionId)
+            val applied = AudioSpatialSound.applyMode(selectedSpatialMode)
+            spatialAvailable = AudioSpatialSound.isAvailable
+            if (selectedSpatialMode != "OFF" && !applied) {
+                selectedSpatialMode = "OFF"
+                playerPrefs.edit().putString("spatial_mode", "OFF").apply()
+                Toast.makeText(context, "Пространственный эффект недоступен на этом устройстве", Toast.LENGTH_LONG).show()
+            }
             equalizerBands = AudioEqualizer.bands()
         }
     }
@@ -637,6 +647,22 @@ fun iWayApp(incomingUri: Uri?) {
         equalizerBands = AudioEqualizer.bands()
     }
 
+    fun updateSpatialMode(mode: String) {
+        selectedSpatialMode = mode
+        playerPrefs.edit().putString("spatial_mode", mode).apply()
+        if (audioSessionId > 0) {
+            AudioSpatialSound.attach(audioSessionId)
+            val applied = AudioSpatialSound.applyMode(mode)
+            spatialAvailable = AudioSpatialSound.isAvailable
+            if (mode != "OFF" && !applied) {
+                selectedSpatialMode = "OFF"
+                playerPrefs.edit().putString("spatial_mode", "OFF").apply()
+                AudioSpatialSound.applyMode("OFF")
+                Toast.makeText(context, "На устройстве нет совместимого виртуализатора", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     fun togglePlayback() {
         val player = controller ?: return
 
@@ -714,6 +740,9 @@ fun iWayApp(incomingUri: Uri?) {
                         equalizerMin = equalizerRange.first,
                         equalizerMax = equalizerRange.last,
                         onPresetSelected = { applyEqualizerPreset(it) },
+                         spatialMode = selectedSpatialMode,
+                         spatialAvailable = spatialAvailable,
+                         onSpatialModeSelected = { updateSpatialMode(it) },
                         onEqualizerBandChanged = { index, level -> updateEqualizerBand(index, level) },
                         onTabSelected = { selectedTab = it },
                         tracks = tracks,
@@ -782,6 +811,9 @@ fun MainNavigation(
     equalizerMin: Int,
     equalizerMax: Int,
     onPresetSelected: (String) -> Unit,
+    spatialMode: String,
+    spatialAvailable: Boolean,
+    onSpatialModeSelected: (String) -> Unit,
     onEqualizerBandChanged: (Int, Int) -> Unit,
     onTabSelected: (AppTab) -> Unit,
     tracks: List<Track>,
@@ -841,6 +873,9 @@ fun MainNavigation(
                     minimum = equalizerMin,
                     maximum = equalizerMax,
                     onPresetSelected = onPresetSelected,
+                    spatialMode = spatialMode,
+                    spatialAvailable = spatialAvailable,
+                    onSpatialModeSelected = onSpatialModeSelected,
                     onBandChanged = onEqualizerBandChanged
                 )
 
@@ -1421,8 +1456,19 @@ fun PresetsScreen(
     minimum: Int,
     maximum: Int,
     onPresetSelected: (String) -> Unit,
+    spatialMode: String,
+    spatialAvailable: Boolean,
+    onSpatialModeSelected: (String) -> Unit,
     onBandChanged: (Int, Int) -> Unit
 ) {
+    var spatialMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    val spatialModes = listOf(
+        "OFF" to "ВЫКЛЮЧЕНО",
+        "NATURAL" to "ЕСТЕСТВЕННО",
+        "WIDE" to "ШИРОКАЯ СЦЕНА",
+        "SURROUND" to "3D SURROUND"
+    )
+    val spatialLabel = spatialModes.firstOrNull { it.first == spatialMode }?.second ?: "ВЫКЛЮЧЕНО"
     val presets = listOf("NORMAL", "BASS BOOST", "ROCK", "POP", "JAZZ", "CLASSICAL", "ELECTRONIC", "VOCAL", "TREBLE BOOST")
     val presetLabels = mapOf(
         "NORMAL" to "ОБЫЧНЫЙ",
@@ -1518,7 +1564,44 @@ fun PresetsScreen(
             }
         }
         Spacer(Modifier.height(7.dp))
-        Text("Изменения применяются непосредственно к воспроизводимому звуку.", color = MidGray, fontSize = 9.sp)
+        Text("Изменения эквалайзера применяются непосредственно к воспроизводимому звуку.", color = MidGray, fontSize = 9.sp)
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Panel)
+                    .border(1.dp, BorderGray, RoundedCornerShape(10.dp))
+                    .clickable { spatialMenuExpanded = true }
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("ПРОСТРАНСТВЕННОЕ ЗВУЧАНИЕ", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                    Text(spatialLabel, color = if (spatialMode == "OFF") MidGray else Green, fontSize = 9.sp)
+                }
+                Text("▾", color = White, fontSize = 18.sp)
+            }
+            DropdownMenu(expanded = spatialMenuExpanded, onDismissRequest = { spatialMenuExpanded = false }) {
+                spatialModes.forEach { (mode, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label, fontSize = 12.sp) },
+                        onClick = { onSpatialModeSelected(mode); spatialMenuExpanded = false },
+                        trailingIcon = if (spatialMode == mode) ({ Text("✓", color = Green) }) else null
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            when {
+                spatialMode == "OFF" -> "Исходное стереозвучание без виртуализации."
+                spatialAvailable -> "Эффект подключён к аудиосессии плеера. Результат зависит от аудиосистемы телефона."
+                else -> "Совместимый системный виртуализатор не обнаружен."
+            },
+            color = MidGray,
+            fontSize = 9.sp
+        )
         Spacer(Modifier.height(10.dp))
     }
 }
