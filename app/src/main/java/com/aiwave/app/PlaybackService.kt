@@ -161,14 +161,20 @@ object AudioSpatialSound {
             }
             if (strength == 0) {
                 effect.enabled = false
-            } else {
-                if (effect.strengthSupported) {
-                    effect.setStrength(strength.toShort())
-                }
+                AudioSpatialDsp.setMode("OFF")
+                engineName = "Android Virtualizer"
+            } else if (effect.strengthSupported) {
+                effect.setStrength(strength.toShort())
                 effect.enabled = true
+                AudioSpatialDsp.setMode("OFF")
+                engineName = "Android Virtualizer"
+            } else {
+                // Some device effects expose only one fixed strength. Use the
+                // in-player DSP instead so the selected profiles remain distinct.
+                effect.enabled = false
+                AudioSpatialDsp.setMode(mode)
+                engineName = "iWay Stereo DSP"
             }
-            AudioSpatialDsp.setMode("OFF")
-            engineName = "Android Virtualizer"
             isAvailable = true
             true
         } catch (_: Exception) {
