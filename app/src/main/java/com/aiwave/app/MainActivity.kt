@@ -1452,7 +1452,7 @@ fun PresetsScreen(
         if (bands.isEmpty()) {
             Text("Запусти трек — эквалайзер подключится к аудиосессии плеера.", color = MidGray, fontSize = 10.sp)
         } else {
-            Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(300.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 bands.forEachIndexed { index, band ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                         Text("%+.0f".format(band.level / 100f), color = Green, fontSize = 8.sp)
@@ -1460,7 +1460,7 @@ fun PresetsScreen(
                             value = band.level.toFloat(),
                             onValueChange = { onBandChanged(index, it.toInt()) },
                             valueRange = minimum.toFloat()..maximum.toFloat(),
-                            modifier = Modifier.width(105.dp).height(24.dp).rotate(270f),
+                            modifier = Modifier.width(260.dp).height(18.dp).rotate(270f),
                             colors = SliderDefaults.colors(thumbColor = Green, activeTrackColor = Green, inactiveTrackColor = BorderGray)
                         )
                         Text(band.frequency, color = MidGray, fontSize = 7.sp, maxLines = 1)
