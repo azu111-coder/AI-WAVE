@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -542,6 +543,12 @@ fun iWayApp(incomingUri: Uri?) {
                     Toast.LENGTH_LONG
                 ).show()
             }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val uri = mediaItem?.localConfiguration?.uri ?: return
+                selectedTrack = (tracks + remoteTracks).firstOrNull { it.uri == uri }
+                    ?: selectedTrack
+            }
         }
         player.addListener(playbackErrorListener)
         try {
@@ -563,6 +570,25 @@ fun iWayApp(incomingUri: Uri?) {
         }
     }
 
+    fun mediaItemFor(track: Track): MediaItem {
+        val isCloudTrack = track.artist == "iWay Cloud" ||
+            track.uri.scheme == "https"
+        if (!isCloudTrack) return MediaItem.fromUri(track.uri)
+
+        val mimeType = when (track.uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()) {
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "aac" -> "audio/aac"
+            "ogg", "opus" -> "audio/ogg"
+            "wav" -> "audio/wav"
+            "flac" -> "audio/flac"
+            else -> null
+        }
+        return MediaItem.Builder().setUri(track.uri).apply {
+            if (mimeType != null) setMimeType(mimeType)
+        }.build()
+    }
+
     fun playTrack(track: Track) {
         val player = controller
 
@@ -576,24 +602,15 @@ fun iWayApp(incomingUri: Uri?) {
         }
 
         runCatching {
+            // Build a playlist from the currently selected library source only.
+            // Local and cloud tracks must never be mixed in one playback queue.
+            val sourceTracks = (if (cloudSourceEnabled) remoteTracks else tracks).toList()
+            val queue = if (sourceTracks.any { it.uri == track.uri }) sourceTracks else listOf(track)
+            val startIndex = queue.indexOfFirst { it.uri == track.uri }.coerceAtLeast(0)
+            val mediaItems = queue.map(::mediaItemFor)
+
             selectedTrack = track
-            val mediaItem = if (track.artist == "iWay Cloud") {
-                val mimeType = when (track.uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()) {
-                    "mp3" -> "audio/mpeg"
-                    "m4a" -> "audio/mp4"
-                    "aac" -> "audio/aac"
-                    "ogg", "opus" -> "audio/ogg"
-                    "wav" -> "audio/wav"
-                    "flac" -> "audio/flac"
-                    else -> null
-                }
-                MediaItem.Builder().setUri(track.uri).apply {
-                    if (mimeType != null) setMimeType(mimeType)
-                }.build()
-            } else {
-                MediaItem.fromUri(track.uri)
-            }
-            player.setMediaItem(mediaItem)
+            player.setMediaItems(mediaItems, startIndex, C.TIME_UNSET)
             player.prepare()
             player.play()
             isPlaying = true
@@ -631,31 +648,16 @@ fun iWayApp(incomingUri: Uri?) {
     }
 
     fun playNext() {
-        if (tracks.isEmpty()) return
-
-        val index = tracks.indexOfFirst {
-            it.uri == selectedTrack?.uri
+        controller?.let { player ->
+            if (player.hasNextMediaItem()) player.seekToNextMediaItem()
         }
-
-        val nextIndex =
-            if (index < 0 || index == tracks.lastIndex) 0
-            else index + 1
-
-        playTrack(tracks[nextIndex])
     }
 
     fun playPrevious() {
-        if (tracks.isEmpty()) return
-
-        val index = tracks.indexOfFirst {
-            it.uri == selectedTrack?.uri
+        controller?.let { player ->
+            if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem()
+            else player.seekTo(0, 0L)
         }
-
-        val previousIndex =
-            if (index <= 0) tracks.lastIndex
-            else index - 1
-
-        playTrack(tracks[previousIndex])
     }
 
     MaterialTheme(
