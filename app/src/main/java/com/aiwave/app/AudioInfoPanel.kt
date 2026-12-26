@@ -43,5 +43,9 @@ fun AudioInfoPanel(
             Text("ЧАСТОТА", color = muted, fontSize = 9.sp)
             Text(info.sampleRate, color = accent, fontSize = 10.sp)
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("РАЗРЯДНОСТЬ", color = muted, fontSize = 9.sp)
+            Text(info.bitDepth, color = accent, fontSize = 10.sp)
+        }
     }
 }
