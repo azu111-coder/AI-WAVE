@@ -135,7 +135,7 @@ object SupabaseStorage {
                     val name = item.optString("name")
                     if (name.isBlank() || name.startsWith(".")) continue
                     val lower = name.lowercase()
-                    if (!listOf(".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac").any { lower.endsWith(it) }) continue
+                    if (!listOf(".mp3", ".m4a", ".m4b", ".aac", ".ogg", ".oga", ".opus", ".wav", ".flac").any { lower.endsWith(it) }) continue
 
                     val publicUrl = BuildConfig.SUPABASE_URL.trimEnd('/') +
                         "/storage/v1/object/public/" + BUCKET + "/" +
