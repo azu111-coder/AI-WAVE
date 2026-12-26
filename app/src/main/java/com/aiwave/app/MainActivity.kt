@@ -1424,54 +1424,102 @@ fun PresetsScreen(
     onBandChanged: (Int, Int) -> Unit
 ) {
     val presets = listOf("NORMAL", "BASS BOOST", "ROCK", "POP", "JAZZ", "CLASSICAL", "ELECTRONIC", "VOCAL", "TREBLE BOOST")
-    Column(Modifier.fillMaxSize().background(LocalPlayerDesign.current.backgroundBrush).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(24.dp))
-        ScreenTitle("ЭКВАЛАЙЗЕР", "ЭКВАЛАЙЗЕР В РЕАЛЬНОМ ВРЕМЕНИ")
-        Spacer(Modifier.height(18.dp))
-        Text("ЗВУКОВЫЕ ПРОФИЛИ", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
-        Spacer(Modifier.height(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            presets.forEach { preset ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                        .background(if (selectedPreset == preset) White else Panel)
-                        .clickable { onPresetSelected(preset) }.padding(horizontal = 15.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(when (preset) { "NORMAL" -> "ОБЫЧНЫЙ"; "BASS BOOST" -> "УСИЛЕНИЕ БАСА"; "ROCK" -> "РОК"; "POP" -> "ПОП"; "JAZZ" -> "ДЖАЗ"; "CLASSICAL" -> "КЛАССИКА"; "ELECTRONIC" -> "ЭЛЕКТРОНИКА"; "VOCAL" -> "ВОКАЛ"; "TREBLE BOOST" -> "УСИЛЕНИЕ ВЕРХОВ"; else -> preset }, color = if (selectedPreset == preset) Black else White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Spacer(Modifier.weight(1f))
-                    if (selectedPreset == preset) Text("✓", color = Black, fontSize = 16.sp)
-                }
-            }
-        }
+    val presetLabels = mapOf(
+        "NORMAL" to "ОБЫЧНЫЙ",
+        "BASS BOOST" to "БАС",
+        "ROCK" to "РОК",
+        "POP" to "ПОП",
+        "JAZZ" to "ДЖАЗ",
+        "CLASSICAL" to "КЛАССИКА",
+        "ELECTRONIC" to "ЭЛЕКТРОНИКА",
+        "VOCAL" to "ВОКАЛ",
+        "TREBLE BOOST" to "ВЕРХА"
+    )
+    Column(
+        Modifier.fillMaxSize()
+            .background(LocalPlayerDesign.current.backgroundBrush)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        ScreenTitle("ЭКВАЛАЙЗЕР", "НАСТРОЙ ЗВУК iWAY")
         Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("РУЧНОЙ ЭКВАЛАЙЗЕР", color = White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Spacer(Modifier.weight(1f))
-            Text(if (bands.isEmpty()) "ОЖИДАНИЕ ПЛЕЕРА" else "Полос: ${bands.size}", color = MidGray, fontSize = 8.sp)
+        Text("ЗВУКОВЫЕ ПРОФИЛИ", color = MidGray, fontSize = 10.sp, letterSpacing = 2.sp)
+        Spacer(Modifier.height(7.dp))
+        presets.chunked(3).forEach { presetRow ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                presetRow.forEach { preset ->
+                    val selected = selectedPreset == preset
+                    Box(
+                        Modifier.weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) White else Panel)
+                            .border(1.dp, if (selected) Green else BorderGray, RoundedCornerShape(8.dp))
+                            .clickable { onPresetSelected(preset) }
+                            .padding(horizontal = 4.dp, vertical = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            presetLabels[preset] ?: preset,
+                            color = if (selected) Black else White,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.3.sp,
+                            maxLines = 1,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+                repeat(3 - presetRow.size) { Spacer(Modifier.weight(1f)) }
+            }
+            Spacer(Modifier.height(6.dp))
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("РУЧНАЯ НАСТРОЙКА", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Spacer(Modifier.weight(1f))
+            Text(if (bands.isEmpty()) "ОЖИДАНИЕ ПЛЕЕРА" else "${bands.size} ПОЛОС", color = MidGray, fontSize = 8.sp)
+        }
+        Spacer(Modifier.height(5.dp))
         if (bands.isEmpty()) {
             Text("Запусти трек — эквалайзер подключится к аудиосессии плеера.", color = MidGray, fontSize = 10.sp)
         } else {
-            Row(Modifier.fillMaxWidth().height(300.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Panel).padding(horizontal = 5.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 bands.forEachIndexed { index, band ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    Column(
+                        Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
                         Text("%+.0f".format(band.level / 100f), color = Green, fontSize = 8.sp)
-                        Slider(
-                            value = band.level.toFloat(),
-                            onValueChange = { onBandChanged(index, it.toInt()) },
-                            valueRange = minimum.toFloat()..maximum.toFloat(),
-                            modifier = Modifier.width(260.dp).height(18.dp).rotate(270f),
-                            colors = SliderDefaults.colors(thumbColor = Green, activeTrackColor = Green, inactiveTrackColor = BorderGray)
-                        )
+                        Box(
+                            Modifier.width(34.dp).height(158.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Slider(
+                                value = band.level.toFloat(),
+                                onValueChange = { onBandChanged(index, it.toInt()) },
+                                valueRange = minimum.toFloat()..maximum.toFloat(),
+                                modifier = Modifier.requiredSize(width = 148.dp, height = 30.dp).rotate(270f),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Green,
+                                    activeTrackColor = Green,
+                                    inactiveTrackColor = BorderGray
+                                )
+                            )
+                        }
                         Text(band.frequency, color = MidGray, fontSize = 7.sp, maxLines = 1)
                     }
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(7.dp))
         Text("Изменения применяются непосредственно к воспроизводимому звуку.", color = MidGray, fontSize = 9.sp)
+        Spacer(Modifier.height(10.dp))
     }
 }
 
