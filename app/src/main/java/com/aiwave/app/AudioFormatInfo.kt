@@ -1,6 +1,7 @@
 package com.aiwave.app
 
 import android.content.Context
+import android.os.Build
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import java.util.Locale
@@ -13,7 +14,8 @@ data class AudioFormatInfo(
     val format: String,
     val lossless: Boolean,
     val bitrate: String,
-    val sampleRate: String
+    val sampleRate: String,
+    val bitDepth: String
 )
 
 object AudioFormatInspector {
@@ -44,9 +46,13 @@ object AudioFormatInspector {
             val sampleRate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE)
                 ?.toIntOrNull()?.takeIf { it > 0 }
                 ?.let { "${it / 1000f} kHz" } ?: "не определена"
-            AudioFormatInfo(format, lossless, bitrate, sampleRate)
+            val bitDepth = if (Build.VERSION.SDK_INT >= 31) {
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITS_PER_SAMPLE)
+                    ?.toIntOrNull()?.takeIf { it > 0 }?.let { "$it-bit" } ?: "не определена"
+            } else "недоступна на этой версии Android"
+            AudioFormatInfo(format, lossless, bitrate, sampleRate, bitDepth)
         } catch (_: Exception) {
-            AudioFormatInfo(format, lossless, "недоступен", "недоступна")
+            AudioFormatInfo(format, lossless, "недоступен", "недоступна", "недоступна")
         } finally {
             runCatching { retriever.release() }
         }
