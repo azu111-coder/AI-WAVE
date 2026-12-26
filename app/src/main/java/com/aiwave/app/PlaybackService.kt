@@ -130,7 +130,7 @@ object AudioSpatialSound {
     fun initialize(context: Context) {
         if (Build.VERSION.SDK_INT < 32) {
             isSupported = false; isAvailable = false; isEnabled = false
-            diagnosticSummary = "Android Spatializer требует Android 12L (API 32) или новее."
+            diagnosticSummary = "Android Spatializer требует API 32+. Для стереотреков работает резервное расширение iWay DSP."
             return
         }
         if (spatializer != null) { refresh(); return }
@@ -181,7 +181,7 @@ object AudioSpatialSound {
             diagnosticSummary = "Системный Spatializer недоступен на этой версии Android."
             return
         }
-        val sp = spatializer ?: run { isSupported = false; isAvailable = false; isEnabled = false; return }
+        val sp = spatializer ?: run { isSupported = false; isAvailable = false; isEnabled = false; diagnosticSummary = "Android Spatializer не инициализирован; доступен резервный DSP для стерео."; return }
         try {
             val level = sp.immersiveAudioLevel
             isSupported = level != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE
@@ -216,8 +216,9 @@ object AudioSpatialSound {
             }
             val streamText = when (channels) {
                 1 -> "текущий поток mono: не пространственный"
-                2 -> "текущий поток stereo: Android обычно не пространствует обычное стерео"
+                2 -> "текущий поток stereo: нативный Spatializer обычно не обрабатывает стерео; включён мягкий iWay DSP fallback"
                 6, 8 -> "текущий поток ${channels}ch; canBeSpatialized=${multichannelCompatible}"
+                in 3..32 -> "текущий поток ${channels}ch; требуется проверка канальной маски устройства"
                 else -> "ожидание формата текущего трека"
             }
             diagnosticSummary = "support=${supportText} · enabled=${isEnabled} · routeAvailable=${isAvailable} · ${streamText} · headTracking=${headTrackerAvailable}"
