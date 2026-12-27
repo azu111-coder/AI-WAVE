@@ -1579,7 +1579,6 @@ fun PresetsScreen(
             }
         }
         Spacer(Modifier.height(7.dp))
-        Text("Изменения эквалайзера применяются непосредственно к воспроизводимому звуку.", color = MidGray, fontSize = 9.sp)
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth()) {
             Row(
@@ -1608,17 +1607,6 @@ fun PresetsScreen(
             }
         }
         Spacer(Modifier.height(5.dp))
-        Text(
-            when (spatialMode) {
-                "OFF" -> "Системная пространственная обработка и стереорасширение выключены для iWay."
-                "STEREO_WIDE" -> "iWay DSP расширяет обычное стерео. Это не системный 3D Spatializer."
-                else -> spatialDiagnostics
-            },
-            color = if (spatialMode == "SYSTEM" && spatialAvailable) Green else MidGray,
-            fontSize = 9.sp
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(AudioPipelineDiagnostics.summary(), color = MidGray, fontSize = 8.sp)
         Spacer(Modifier.height(10.dp))
     }
 }
