@@ -1578,7 +1578,6 @@ fun PresetsScreen(
                 }
             }
         }
-        Spacer(Modifier.height(7.dp))
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth()) {
             Row(
@@ -1606,7 +1605,6 @@ fun PresetsScreen(
                 }
             }
         }
-        Spacer(Modifier.height(5.dp))
         Spacer(Modifier.height(10.dp))
     }
 }
